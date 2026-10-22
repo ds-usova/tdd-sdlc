@@ -11,15 +11,16 @@ export type Stage =
   | 'upgrade'
   | 'grill'
   | 'review'
+  | 'verify'
 
 export type Level = 'unit' | 'integration' | 'system'
 
 // What a framework agent stands for on the line. A module agent owns a work file; its stage shows only while none
-// of its step agents runs.
+// of its step agents runs. An implement-plan module with no step running preflights or runs a guardrail: verify.
 export type Role = { stage?: Stage; level?: Level; isModule: boolean; isReadOnly: boolean }
 
 const ROLES: Record<string, Role> = {
-  'implement-plan-module': { isModule: true, isReadOnly: false },
+  'implement-plan-module': { stage: 'verify', isModule: true, isReadOnly: false },
   'fix-bug-module': { stage: 'fix', isModule: true, isReadOnly: false },
   'rework-module': { stage: 'rework', isModule: true, isReadOnly: false },
   'upgrade-deps-module': { stage: 'upgrade', isModule: true, isReadOnly: false },
@@ -43,6 +44,7 @@ const ICONS: Record<Stage, string> = {
   upgrade: '⬆️',
   grill: '🔍',
   review: '🔎',
+  verify: '🧪',
 }
 
 const STAGE_ORDER: Stage[] = Object.keys(ICONS) as Stage[]

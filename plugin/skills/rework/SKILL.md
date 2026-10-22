@@ -159,7 +159,8 @@ too. A defect found along the way is a new rework or a new task.
 
 **One `refactor` agent per affected module, over that module's diff**, on the model the module's
 conventions name for the refactor pass — the session's model where they name none. Never one pass across two
-modules. Each gets its module's diff from the
+modules. Its prompt's first line is `Work file: <the module's steps file>`, `rework.md` where there is none.
+Each gets its module's diff from the
 **Baseline:** commit, `rework.md` as the brief a tidier shape must not contradict, the module's conventions
 by name, and the last full suite run's figures for its module with whether the tree has changed since.
 

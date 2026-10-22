@@ -62,8 +62,8 @@ export const register: Register = (on, options) => {
   }
 
   // Every framework agent of the session, by id. An orchestrator ends its turn while a wave runs and is resumed
-  // later with no new spawn, so an agent stays known after its turn completes and is active again at its next tool
-  // call.
+  // later with no new spawn, so an agent stays known after its turn completes and is active again at its next turn
+  // or tool call.
   const known = new Map<string, Agent>()
   const active = new Set<string>()
   const percents = new Map<string, number | undefined>()
@@ -111,9 +111,26 @@ export const register: Register = (on, options) => {
     return result
   }).catch(($, e, next) => next(e))
 
+  // A known agent that starts a turn or calls a tool is running again. True when that changes the line.
+  const wakes = (agentId: string | undefined): boolean => {
+    if (agentId === undefined || !known.has(agentId) || active.has(agentId)) {
+      return false
+    }
+    active.add(agentId)
+
+    return true
+  }
+
+  on('turn.start', async ($, e, next) => {
+    if (wakes(e.agentId)) {
+      await show($, segments())
+    }
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('tool.call', async ($, e, next) => {
-    if (e.agentId !== undefined && known.has(e.agentId) && !active.has(e.agentId)) {
-      active.add(e.agentId)
+    if (wakes(e.agentId)) {
       await show($, segments())
     }
 

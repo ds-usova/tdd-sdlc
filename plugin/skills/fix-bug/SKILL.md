@@ -163,7 +163,8 @@ too. A second defect found along the way is reproduced at Phase 4
    reproductions step 7 adds.
 3. **A refactor round per module whose diff touches more than one production file or created one.** A diff
    inside one existing class gets none; step 2 read it. One `refactor` agent per such module, on the
-   model the module's conventions name for the refactor pass, the session's model where they name none. It gets
+   model the module's conventions name for the refactor pass, the session's model where they name none. Its
+   prompt's first line is `Work file: <the module's fix.md>`. It gets
    the diff from `**Baseline:**`, `bug.md` and every `fix.md` as its brief, the module's conventions by name,
    and the last full suite run's figures with whether the tree has changed since. **It never touches a `red`
    step's test** — say so in the prompt. **It runs no suite**; step 4 is the run over its result.

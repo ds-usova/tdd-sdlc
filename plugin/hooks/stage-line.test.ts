@@ -59,6 +59,7 @@ const world = (on: On, files: Record<string, string>, cwd = ROOT): World => {
 
     return command.includes('FAIL') ? { result, isError: true as const } : { result }
   })
+  on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
   on('session.end', ($, e) => ({ sessionId: e.sessionId }))
@@ -208,7 +209,7 @@ test('shows each step stage and the plan percent, and clears when the agents fin
   const { files } = world(on, { [PLAN]: plan(1) })
 
   await $.agent.spawn(spawnArgs('module', 'tdd-sdlc:implement-plan-module', `Run ${PLAN}`))
-  expect(await shown($)).toBe('module-a 25%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25%')
 
   const step = header('implement-plan', PLAN, 'RU01')
   await $.agent.spawn(spawnArgs('ru1', 'tdd-sdlc:red-unit', step, 'module'))
@@ -223,7 +224,7 @@ test('shows each step stage and the plan percent, and clears when the agents fin
   await $.turn.complete(complete('ru1'))
   await $.turn.complete(complete('ru2'))
   await $.turn.complete(complete('ri1', true))
-  expect(await shown($)).toBe('module-a 50%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 50%')
 
   await $.turn.complete(complete('module'))
   expect(await shown($)).toBeUndefined()
@@ -241,9 +242,12 @@ test('a module that ends its turn on a wave shows again when it resumes', async 
   await $.turn.complete(complete('ru1'))
   expect(await shown($)).toBeUndefined()
 
+  await $.turn.start({ text: '', turnId: 'turn-resume', agentId: 'module' })
+  expect(await shown($)).toBe('module-a 🧪  verify · 0%')
+
   files[PLAN] = plan(1)
   await $.tool.call({ tool: 'Bash', command: `bash plan.sh tick RU01 ${PLAN}`, agentId: 'module' } as never)
-  expect(await shown($)).toBe('module-a 25%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25%')
 
   await $.agent.spawn(spawnArgs('refactor', 'tdd-sdlc:refactor', 'Clean up the diff', 'module'))
   expect(await shown($)).toBe('module-a 🔵  refactor · 25%')
@@ -254,7 +258,7 @@ test('reads the work file from the repository root when the session runs in a su
 
   await $.agent.spawn(spawnArgs('module', 'tdd-sdlc:implement-plan-module', `Run ${PLAN}`))
 
-  expect(await shown($)).toBe('module-a 50%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 50%')
 })
 
 test('rereads the work file at each spawn, so an edit that is no tick shows', async ($, on) => {
@@ -274,11 +278,11 @@ test('a tick whose command ends in an error still rereads; a refused one does no
   await $.agent.spawn(spawnArgs('module', 'tdd-sdlc:implement-plan-module', `Run ${PLAN}`))
   files[PLAN] = plan(1)
   await $.tool.call({ tool: 'Bash', command: `bash plan.sh tick RU01 ${PLAN} && FAIL` })
-  expect(await shown($)).toBe('module-a 25%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25%')
 
   files[PLAN] = plan(2)
   await $.tool.call({ tool: 'Bash', command: `bash plan.sh tick RU02 ${PLAN} DENY` })
-  expect(await shown($)).toBe('module-a 25%')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25%')
 })
 
 test('a fix-bug module shows its stage and its own fix file', async ($, on) => {
@@ -288,6 +292,16 @@ test('a fix-bug module shows its stage and its own fix file', async ($, on) => {
   await $.agent.spawn(spawnArgs('fix', 'tdd-sdlc:fix-bug-module', header('fix-bug', fix, 'FR01 FG01')))
 
   expect(await shown($)).toBe('module-b 🐞  fix · 50%')
+})
+
+test('a refactor pass the session spawns shows the module its Work file line names', async ($, on) => {
+  const fixes = ['module-a', 'module-b'].map(name => `docs/7-double-charge/${name}/fix.md`)
+  world(on, Object.fromEntries(fixes.map(path => [path, '- [x] FR01 · red · one\n- [x] FG01 · green · two'])))
+
+  const brief = `Brief: docs/7-double-charge/bug.md, ${fixes.join(', ')}`
+  await $.agent.spawn(spawnArgs('r', 'tdd-sdlc:refactor', `Work file: ${fixes[1]}\n\n${brief}`))
+
+  expect(await shown($)).toBe('module-b 🔵  refactor · 100%')
 })
 
 test('an upgrade module labels a task-level file by the task', async ($, on) => {
@@ -314,12 +328,12 @@ test('one segment per plan, a review shows no percent, and plans past three are 
 
   await $.agent.spawn(spawnArgs('a', 'tdd-sdlc:implement-plan-module', `Run ${plans[0]}`))
   await $.agent.spawn(spawnArgs('b', 'tdd-sdlc:review-plan', `Review ${plans[1]}`))
-  expect(await shown($)).toBe('module-a 25% │ module-b 🔎  review')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25% │ module-b 🔎  review')
 
   for (const [i, path] of plans.slice(2).entries()) {
     await $.agent.spawn(spawnArgs(`m${i}`, 'tdd-sdlc:implement-plan-module', `Run ${path}`))
   }
-  expect(await shown($)).toBe('module-a 25% │ module-b 🔎  review │ module-c 25% │ +2')
+  expect(await shown($)).toBe('module-a 🧪  verify · 25% │ module-b 🔎  review │ module-c 🧪  verify · 25% │ +2')
 })
 
 test('a session that ends clears the line and forgets its agents', async ($, on) => {
@@ -343,11 +357,11 @@ test('a band that stays mounted follows each change', async ($, on) => {
     expect(await text()).toBeUndefined()
 
     await $.agent.spawn(spawnArgs('module', 'tdd-sdlc:implement-plan-module', `Run ${PLAN}`))
-    expect(await text()).toBe('module-a 0%')
+    expect(await text()).toBe('module-a 🧪  verify · 0%')
 
     files[PLAN] = plan(1)
     await $.tool.call({ tool: 'Bash', command: `bash plan.sh tick RU01 ${PLAN}` })
-    expect(await text()).toBe('module-a 25%')
+    expect(await text()).toBe('module-a 🧪  verify · 25%')
 
     await $.turn.complete(complete('module'))
     expect(await text()).toBeUndefined()

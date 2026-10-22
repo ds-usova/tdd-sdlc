@@ -188,8 +188,22 @@ While framework agents run, the band above the prompt shows each plan's stage an
 module-a 🔴  red · unit ×2 · integration · 50% │ module-b 🟢  green · system · 80%
 ```
 
-Three plans are shown in full; the rest are counted as `+N`. Turn it off in `/config` with **Show the running
-stage**. It needs a Claude Code that loads function hooks.
+The stages:
+
+- `🧱 stabilization` — contracts, schema, stubs and shared test setup land before any test is written.
+- `🔴 red` — failing tests are written for one class or entry point.
+- `🟢 green` — production code is written until those tests pass.
+- `🔵 refactor` — the finished diff is cleaned up with the suite green.
+- `🐞 fix` — a bug's fix file is applied.
+- `🔧 rework` — a rework's steps file is applied.
+- `⬆️ upgrade` — dependencies are bumped and migrated.
+- `🔍 grill` — a spec and its design are checked against the code for gaps.
+- `🔎 review` — a plan is checked against the code.
+- `🧪 verify` — the plan's orchestrator runs no step: it checks a wave or prepares the next.
+
+`red` and `green` add the test level, `unit`, `integration` or `system`; `×N` counts agents running at once.
+Three plans are shown in full; the rest are counted as `+N`. Turn it off in `/config` with **Show the running stage**. It needs a Claude Code that
+loads function hooks.
 
 ## Permissions
 
