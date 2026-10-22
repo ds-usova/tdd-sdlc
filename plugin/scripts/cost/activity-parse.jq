@@ -25,43 +25,44 @@ def clipped($from; $to):
   | select((.started | epoch) < (.ended | epoch))
   | .seconds = ((.ended | epoch) - (.started | epoch));
 
-([splits("\\n") | fromjson? | select((.timestamp? | type) == "string")]
+# Input is the transcript's raw lines: jq -R -n, one line per input, never one slurped string.
+([inputs | fromjson? | select((.timestamp? | type) == "string")]
  | to_entries) as $rows
 | ($rows | map(select(.value.type == "user")) | first | .key // null) as $first_user
-| ([$rows[] as $message
-    | select($message.value.type == "assistant")
-    | ([$rows[] | select(.key < $message.key and .value.type == "user")] | last) as $input
-    | select($input != null)
-    | select([$rows[]
-              | select(.key > $input.key and .key < $message.key)
-              | select(.value.type == "assistant")]
-             | length == 0)
-    | {
-        lane: $lane,
-        state: "model",
-        tool: "",
-        summary: ($message.value.message.model // "model turn" | clean_summary),
-        started: $input.value.timestamp,
-        ended: $message.value.timestamp,
-        incomplete: false
-      }
-    | clipped($from; $to)
-    | if .seconds > 600 then
-        .state = "paused"
-        | .summary = "Long gap between input and response; model activity was not observed"
-      else . end]) as $models
+# Every row that answers a tool call, per tool_use_id, in transcript order.
+| (reduce $rows[] as $row ({};
+    reduce ([$row.value | content_blocks[]
+             | select(.type == "tool_result" and (.tool_use_id | type) == "string")
+             | .tool_use_id] | unique[]) as $id
+      (.; .[$id] += [{timestamp: $row.value.timestamp, key: $row.key}]))) as $results
+# A model turn is the first assistant row after a user row: the last user row is its input.
+| ([foreach $rows[] as $row ({input: null, answered: true, message: null};
+      if $row.value.type == "user" then {input: $row, answered: false, message: null}
+      elif $row.value.type == "assistant" then
+        .message = (if .input != null and (.answered | not) then $row else null end)
+        | .answered = true
+      else .message = null end;
+      select(.message != null)
+      | . as $turn
+      | {
+          lane: $lane,
+          state: "model",
+          tool: "",
+          summary: ($turn.message.value.message.model // "model turn" | clean_summary),
+          started: $turn.input.value.timestamp,
+          ended: $turn.message.value.timestamp,
+          incomplete: false
+        }
+      | clipped($from; $to)
+      | if .seconds > 600 then
+          .state = "paused"
+          | .summary = "Long gap between input and response; model activity was not observed"
+        else . end)]) as $models
 | ([$rows[] as $row
     | ($row.value | content_blocks[])
     | select(.type == "tool_use" and (.id? | type) == "string")
     | . as $tool
-    | ([$rows[]
-        | select(.key > $row.key)
-        | . as $candidate
-        | [($candidate.value | content_blocks[])
-           | select(.type == "tool_result" and .tool_use_id == $tool.id)]
-        | select(length > 0)
-        | {timestamp: $candidate.value.timestamp, key: $candidate.key}]
-       | first) as $result
+    | (($results[$tool.id] // []) | map(select(.key > $row.key)) | first) as $result
     | (($result != null)
        and (($result.timestamp | epoch) > ($row.value.timestamp | epoch))) as $complete
     | {

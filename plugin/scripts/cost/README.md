@@ -28,6 +28,16 @@ Run it with bash, from anywhere inside the project:
 | `report [<path>]` | Write `review/cost.md` and `review/activity.html`. Print both paths, then `Rates:`.        |
 | `refresh-pricing` | Rewrite `pricing.json` from the published rates. Print the models whose rows changed.     |
 
+`report` writes `cost.md` first. Then it builds `activity.html`, naming each lane on stderr as it goes.
+
+| Option of `report`             | Effect                                                                      |
+|--------------------------------|-----------------------------------------------------------------------------|
+| `--no-activity`                | Write `cost.md` only.                                                       |
+| `--activity-timeout <seconds>` | Stop building `activity.html` after this long. 300 by default.             |
+
+When the page is not built, the line `activity.html not written: <reason>` stands in for its path. An existing
+page is left as it was.
+
 ## Activity page
 
 `activity.html` is self-contained. Open it directly from disk. The header gives the work time, the implementation
@@ -106,10 +116,17 @@ clipped to the lane. A tool summary contains at most 500 characters of its comma
 results, full prompts, model text and thinking are never copied.
 
 `activity-template.html` owns the page structure and behaviour. `activity-parse.jq` owns transcript parsing.
+It reads the transcript line by line, with `jq -R -n`. `transcript-slim.jq` cuts each session transcript to the
+fields the report reads, once per run. The session row and the session lane both read that copy.
+
+Why it reads this way: `splits` on one slurped string grows with the square of the file. On a 45 MB
+transcript the page ran over 20 minutes; by line it takes seconds. The time window is not applied before
+pairing, because a row outside it can open or close a call inside it.
 `cost.sh report` embeds the derived JSON in the template as base64. Agents never write HTML. The same records,
 session mapping and template produce the same `activity.html` byte for byte.
 
-Exit codes: **0** done, **1** no cost lines to report on or the fetch failed, **2** bad usage. `--help` or `-h`
+Exit codes: **0** done, with or without `activity.html`, **1** no cost lines to report on or the fetch failed,
+**2** bad usage. `--help` or `-h`
 prints the usage.
 
 **The task is named as a directory, as its `review/cost.jsonl`, or not at all** when one task under `docs/`

@@ -213,6 +213,17 @@ hash1="$(git hash-object "$HTML")"
 report_offline > /dev/null
 hash2="$(git hash-object "$HTML")"
 check "identical inputs render byte-identical activity HTML" "$hash1" "$hash2"
+out="$(PATH="$fake:$PATH" bash "$COST" report --no-activity docs/7-add-widget 2>&1)"
+check_match "--no-activity says the page was not written" '^activity.html not written: --no-activity$' "$out"
+check "--no-activity leaves the page as it was" "$hash1" "$(git hash-object "$HTML")"
+out="$(PATH="$fake:$PATH" bash "$COST" report --activity-timeout 0 docs/7-add-widget 2>&1)"; rc=$?
+check "a page past its time limit still exits 0" 0 "$rc"
+check_match "a page past its time limit names the lane" \
+  '^activity.html not written: session sess-1 ran past the 0-second limit$' "$out"
+check_match "a page past its time limit still writes cost.md" 'review/cost.md$' "$out"
+check_match "the report names each lane as it reads it" '^activity: session sess-1$' "$out"
+check "a page past its time limit leaves the page as it was" "$hash1" "$(git hash-object "$HTML")"
+check_rc "a time limit that is not a number is bad usage" 2 bash "$COST" report --activity-timeout soon
 check_no_match "the Markdown report has no timeline section" '^## Timelines$' "$(cat "$MD")"
 check_no_match "a token-free synthetic message is absent from the report" '<synthetic>' "$(cat "$MD")"
 check_match "the type row's time is the running time, an idle window left out" \

@@ -9,15 +9,22 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 renderer="$script_dir/cost-render.awk"
 activity_parser="$script_dir/activity-parse.jq"
 activity_template="$script_dir/activity-template.html"
+transcript_slim="$script_dir/transcript-slim.jq"
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 repo_root_abs="$(cd "$repo_root" && pwd)"
 
 jsonl=""
+work_dir=""
+activity=1
+activity_limit=300
+activity_deadline=0
+activity_failure=""
 
 usage() {
     cat <<'EOF'
 Usage:
-  <plugin>/scripts/cost/cost.sh report [<task directory> | <cost.jsonl>]
+  <plugin>/scripts/cost/cost.sh report [--no-activity] [--activity-timeout <seconds>]
+                                       [<task directory> | <cost.jsonl>]
   <plugin>/scripts/cost/cost.sh refresh-pricing
 
 Commands:
@@ -25,10 +32,16 @@ Commands:
   refresh-pricing  Fetch the published rates and rewrite the plugin's own pricing.json, beside the
                    script, dated today. Run before a release.
 
+Options of report:
+  --no-activity                 Write cost.md only.
+  --activity-timeout <seconds>  Give up on activity.html after this long; 300 by default. cost.md is
+                                written first either way.
+
 The task is named as a directory, as its review/cost.jsonl, or not at all when one task under docs/
 carries a cost.jsonl. An archived task under docs/implemented/ is named explicitly.
 
-Exit codes: 0 done - 1 no cost lines to report on, or the fetch failed - 2 bad usage.
+Exit codes: 0 done, with or without activity.html - 1 no cost lines to report on, or the fetch failed -
+2 bad usage.
 EOF
 }
 
@@ -388,6 +401,18 @@ session_window() {
     printf '%s\t%s\t%s\t%s\n' "$transcript" "$first" "$to" "$offset"
 }
 
+# The session's transcript cut by transcript-slim.jq, as a path. The transcript is read once per run,
+# line by line; every later reader takes the cut copy.
+slim_transcript() {
+    local s="$1" transcript="$2" slim="$work_dir/$1.jsonl" size
+    if [ ! -f "$slim" ]; then
+        size="$(wc -c < "$transcript" | tr -d ' \r')"
+        echo "reading session ${s:0:8}: $((size / 1048576)) MB" >&2
+        jq -cR -f "$transcript_slim" "$transcript" 2>/dev/null | tr -d '\r' > "$slim"
+    fi
+    printf '%s\n' "$slim"
+}
+
 # The skill's own turns: the session transcript's assistant messages inside the window, grouped by
 # `message.id` as the hook groups them, one TSV line per model the session answered with:
 # model, input, output, cache_create_5m, cache_create_1h, cache_read, turns, peak_ctx.
@@ -424,8 +449,8 @@ needed_models() {
             [ -n "$s" ] || continue
             w="$(session_window "$s")"
             [ -n "$w" ] || continue
-            session_tokens "$(printf '%s' "$w" | cut -f1)" "$(printf '%s' "$w" | cut -f2)" \
-                "$(printf '%s' "$w" | cut -f3)" | cut -f1
+            session_tokens "$(slim_transcript "$s" "$(printf '%s' "$w" | cut -f1)")" \
+                "$(printf '%s' "$w" | cut -f2)" "$(printf '%s' "$w" | cut -f3)" | cut -f1
         done < <(sessions_of)
     } | grep -v '^$' | sort -u | tr '\n' ' '
 }
@@ -442,7 +467,7 @@ session_records() {
             printf 'S\t%s\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\tunavailable\n' "$s"
             continue
         fi
-        transcript="$(printf '%s' "$w" | cut -f1)"; first="$(printf '%s' "$w" | cut -f2)"
+        transcript="$(slim_transcript "$s" "$(printf '%s' "$w" | cut -f1)")"; first="$(printf '%s' "$w" | cut -f2)"
         to="$(printf '%s' "$w" | cut -f3)"; offset="$(printf '%s' "$w" | cut -f4)"
         inp=0; out=0; cc5=0; cc1=0; cr=0; turns=0; models=""; ur=0; uw=0; uo=0; pw=""; pk=-1
         unpriced=""; priced_any=0
@@ -482,6 +507,7 @@ session_records() {
 # hook. Older records remain visible as lanes whose whole span is unknown.
 agent_activity_records() {
     local line f priced cost
+    echo "activity: agent lanes from ${jsonl#"$repo_root_abs/"}" >&2
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         f="$(printf '%s' "$line" | jq -r '
@@ -519,22 +545,59 @@ agent_activity_records() {
     done < <(current_lines)
 }
 
+# Runs the command with its stdout to $1 until activity_deadline, in SECONDS. Returns 124 when it was
+# stopped there, the command's own status otherwise.
+run_until_deadline() {
+    local out="$1" pid watch
+    shift
+    rm -f "$out.stopped"
+    "$@" > "$out" 2>/dev/null &
+    pid=$!
+    (
+        while [ "$SECONDS" -lt "$activity_deadline" ]; do
+            kill -0 "$pid" 2>/dev/null || exit 0
+            sleep 1
+        done
+        : > "$out.stopped"
+        kill "$pid" 2>/dev/null
+    ) >/dev/null 2>&1 &
+    watch=$!
+    wait "$pid"
+    set -- "$?"
+    kill "$watch" 2>/dev/null
+    wait "$watch" 2>/dev/null
+    if [ -f "$out.stopped" ]; then
+        rm -f "$out.stopped"
+        return 124
+    fi
+    return "$1"
+}
+
 # One JSON object per available session. Session activity is read at report time because the session
-# is still running and no stop hook owns it.
+# is still running and no stop hook owns it. Sets activity_failure and returns 1 when the deadline
+# passes.
 session_activity_records() {
     local s w transcript first to events_file
     while IFS= read -r s; do
         [ -n "$s" ] || continue
         w="$(session_window "$s")"
         [ -n "$w" ] || continue
-        transcript="$(printf '%s' "$w" | cut -f1)"
+        transcript="$(slim_transcript "$s" "$(printf '%s' "$w" | cut -f1)")"
         first="$(printf '%s' "$w" | cut -f2)"
         to="$(printf '%s' "$w" | cut -f3)"
         events_file="${TMPDIR:-/tmp}/cost-session-activity.$$"
-        if ! jq -cRs --arg lane "session:$s" --arg from "$first" --arg to "$to" \
-            -f "$activity_parser" "$transcript" 2>/dev/null | tr -d '\r' > "$events_file"; then
-            printf '[]\n' > "$events_file"
-        fi
+        echo "activity: session ${s:0:8}" >&2
+        run_until_deadline "$events_file" jq -cRn --arg lane "session:$s" --arg from "$first" --arg to "$to" \
+            -f "$activity_parser" "$transcript"
+        case "$?" in
+            0) rewrite_file "$events_file" tr -d '\r' < "$events_file" ;;
+            124)
+                rm -f "$events_file"
+                activity_failure="session ${s:0:8} ran past the ${activity_limit}-second limit"
+                return 1
+                ;;
+            *) printf '[]\n' > "$events_file" ;;
+        esac
         if ! jq -c --arg id "session:$s" --arg label "session ${s:0:8}" \
             --arg started "$first" --arg ended "$to" '
             {lane: {id: $id, label: $label, kind: "session", agent_type: "session",
@@ -575,9 +638,8 @@ write_activity() {
     local rows="$1" target="$2" offset encoded_file titles_file
     offset="$(current_lines | jq -sr '
         map(select((.offset // "") != "")) | sort_by(.ended) | last.offset // "+0000"' | tr -d '\r')"
-    encoded_file="${rows}.b64"
-    titles_file="${rows}.titles"
-    trap 'rm -f "$encoded_file" "$titles_file"' EXIT RETURN
+    encoded_file="$work_dir/activity.b64"
+    titles_file="$work_dir/titles.json"
     plan_item_titles > "$titles_file"
     [ -s "$titles_file" ] || printf '{}\n' > "$titles_file"
     jq -sc --arg task "$task_name" --arg offset "$offset" --slurpfile titles "$titles_file" '
@@ -595,8 +657,6 @@ write_activity() {
         { print }
         END { if (!found) exit 1 }
     ' "$encoded_file" "$activity_template"
-    rm -f "$encoded_file" "$titles_file"
-    trap - EXIT RETURN
 }
 
 command="${1:-}"
@@ -610,6 +670,12 @@ target=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
+        --no-activity) activity=0; shift ;;
+        --activity-timeout)
+            case "${2:-}" in
+                ''|*[!0-9]*) die "--activity-timeout takes a whole number of seconds" ;;
+            esac
+            activity_limit="$2"; shift 2 ;;
         *)
             [ -z "$target" ] || die "the task is named once: $target and $1"
             target="$1"; shift ;;
@@ -628,6 +694,9 @@ case "$command" in
         task_dir="$(dirname "$review_dir")"
         task_name="$(basename "$task_dir")"
         now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        work_dir="${TMPDIR:-/tmp}/cost-work.$$"
+        mkdir -p "$work_dir" || die "could not create $work_dir" 1
+        trap 'rm -rf "$work_dir"' EXIT
 
         ensure_pricing "$(needed_models)"
         records="${TMPDIR:-/tmp}/cost-records.$$"
@@ -642,13 +711,18 @@ case "$command" in
         rewrite_file "$review_dir/cost.md" \
             awk -v task="$task_name" -v now="$now" -v skipped="${skipped:-0}" \
                 -v rates="$rates_line" -f "$renderer" "$records"
-        activity_rows="${TMPDIR:-/tmp}/cost-activity.$$"
-        { agent_activity_records; session_activity_records; } > "$activity_rows" \
-            || { rm -f "$records" "$activity_rows" "$prices_tsv"; die "could not read activity" 1; }
-        write_activity "$activity_rows" "$review_dir/activity.html" \
-            || { rm -f "$records" "$activity_rows" "$prices_tsv"; die "could not write activity.html" 1; }
         echo "${review_dir#"$repo_root_abs/"}/cost.md"
-        echo "${review_dir#"$repo_root_abs/"}/activity.html"
+        activity_rows="${TMPDIR:-/tmp}/cost-activity.$$"
+        activity_deadline=$((SECONDS + activity_limit))
+        if [ "$activity" -eq 0 ]; then
+            echo "activity.html not written: --no-activity"
+        elif ! { agent_activity_records; session_activity_records; } > "$activity_rows"; then
+            echo "activity.html not written: ${activity_failure:-its records could not be read}"
+        elif ! write_activity "$activity_rows" "$review_dir/activity.html"; then
+            echo "activity.html not written: the page could not be rendered"
+        else
+            echo "${review_dir#"$repo_root_abs/"}/activity.html"
+        fi
         echo "$rates_line"
         rm -f "$records" "$activity_rows" "$prices_tsv"
         ;;

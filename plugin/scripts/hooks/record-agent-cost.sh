@@ -180,7 +180,7 @@ activity_file="${TMPDIR:-/tmp}/tdd-sdlc-agent-activity.$$"
 printf '[]\n' > "$activity_file" 2>/dev/null || exit 0
 trap 'rm -f "$activity_file" "$activity_file.tmp"' EXIT
 if [ -f "$activity_parser" ] && [ -n "$started" ] && [ -n "$ended" ]; then
-    if ! jq -cRs --arg lane "$agent_id" --arg from "$started" --arg to "$ended" \
+    if ! jq -cRn --arg lane "$agent_id" --arg from "$started" --arg to "$ended" \
         -f "$activity_parser" "$transcript" 2>/dev/null | tr -d '\r' > "$activity_file.tmp"; then
         printf '[]\n' > "$activity_file.tmp"
     fi
