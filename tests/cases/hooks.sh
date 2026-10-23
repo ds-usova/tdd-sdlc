@@ -38,6 +38,14 @@ check_match "the Agent description becomes the basis" '^Assignment basis: widget
 check_no_match "a first launch has no reason line" '^Reason:' "$(printf '%s' "$out" | jq -r \
   '.hookSpecificOutput.updatedInput.prompt')"
 
+out="$(printf '{"tool_name":"Agent","tool_input":{"agent_type":"tdd-sdlc:stabilize","description":%s,"prompt":%s,"mode":"sync"},"cwd":%s}' \
+  "$(printf '%s' 'widget stabilization' | jq -Rs .)" \
+  "$(printf '%s' $'Apply docs/4-widget/mod/plan.md.\n- [ ] ST01 — stabilize' | jq -Rs .)" \
+  "$(printf '%s' "$P" | jq -Rs .)" | bash "$ASSIGN")"
+check_match "Copilot's agent_type is checked like subagent_type" '^Assigned items: ST01$' \
+  "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+check "Copilot's own fields pass through" sync "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.mode')"
+
 out="$(agent_hook stabilize 'widget stabilization' \
   $'Reason: ST02 left the stub throwing the wrong error. See RL3.\nApply docs/4-widget/mod/plan.md.\n- [ ] ST01 — stabilize')"
 relaunch="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt')"

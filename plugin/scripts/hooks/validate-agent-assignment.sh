@@ -8,7 +8,8 @@ input="$(cat)"
 
 tool="$(printf '%s' "$input" | jq -r '.tool_name // ""' | tr -d '\r')"
 [ "$tool" = "Agent" ] || exit 0
-agent="$(printf '%s' "$input" | jq -r '.tool_input.subagent_type // ""' | tr -d '\r')"
+# Copilot CLI reports its `task` tool as Agent too, with the agent under `agent_type`.
+agent="$(printf '%s' "$input" | jq -r '.tool_input.subagent_type // .tool_input.agent_type // ""' | tr -d '\r')"
 agent="${agent##*:}"
 
 case "$agent" in

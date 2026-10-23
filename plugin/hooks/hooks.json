@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/validate-agent-assignment.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/validate-agent-assignment.sh\""
           }
         ]
       },
@@ -16,19 +16,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/deny-plan-step-in-commit-message.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/deny-plan-step-in-commit-message.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/deny-archive-with-stubs.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/deny-archive-with-stubs.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/map-session-to-task.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/map-session-to-task.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/allow-plugin-scripts.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/allow-plugin-scripts.sh\""
           }
         ]
       }
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/record-agent-cost.sh\""
+            "command": "git -c alias.run-hook='!bash' run-hook \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/record-agent-cost.sh\""
           }
         ]
       }
