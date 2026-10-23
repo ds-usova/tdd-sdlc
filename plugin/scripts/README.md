@@ -38,8 +38,11 @@ renamed in every file of the directory and the line added - or archived as it st
 ## When one cannot run
 
 Each skill's `allowed-tools` frontmatter grants its own script to the skill session; a sub-agent gets no such
-grant and prompts on the first call, so whoever installs the plugin adds the rule to their own permission
-settings. Each README's **Portability** section gives it. A call can fail to run for two reasons. Its output
+grant and prompts on the first call. With the plugin's `allowScripts` option on, `hooks/allow-plugin-scripts.sh`
+allows these scripts called as a single command from inside the project, with arguments that stay inside it. It
+never allows `design.sh approve`, `cost.sh refresh-pricing` or a finding closed as `wontfix`. Whatever it declines
+prompts, unless whoever installs the plugin adds the rule to their own permission settings. Each README's
+**Portability** section gives it. A call can fail to run for two reasons. Its output
 distinguishes them:
 
 - **The call was refused** — by a permission hook whose allow rules do not name the script, or by the user

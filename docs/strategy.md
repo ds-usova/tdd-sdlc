@@ -347,6 +347,13 @@ File format numbers and their changes live in
   - **Why:** the operator may choose not to execute plugin scripts on their machine.
   - **Fallback:** continue by hand, record the lost guardrail once and do not retry the declined call.
 
+- **Opt-in script allowance**
+  - **Rule:** `allowScripts`, off by default, lets a hook allow the plugin's own scripts as a single command.
+  - **Why:** a plugin cannot ship allow rules. A user rule names the install path, which differs per machine and,
+    under `plugins/cache/`, per version. A `bin/` directory would remove the path, but claude.ai refuses to install
+    a plugin that has one.
+  - **Trade-off:** off by default, since allowing commands is the operator's call.
+
 ### Proportional cost
 
 - **Plan review split by who can answer**

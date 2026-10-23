@@ -22,8 +22,7 @@ tdd-sdlc
 │   ├── scripts/hooks/         # the shipped hooks
 │   ├── hooks/hooks.json       # wires the hooks to their events, and names the stage line's module
 │   ├── hooks/register.tsx     # the stage line's hooks; stage-line.ts holds its logic, stage-line.test.ts tests
-│   ├── types/index.d.ts       # the stage line's state contract
-│   └── settings.json          # the allow rules a consumer copies
+│   └── types/index.d.ts       # the stage line's state contract
 ├── tests/
 │   ├── run.sh                 # runs every case file, or the ones named
 │   ├── lib.sh                 # the check helpers and the temporary directory every case file uses

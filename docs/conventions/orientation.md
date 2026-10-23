@@ -10,15 +10,16 @@ Versions live in the files that pin them and are not repeated here.
   skills, agents and templates; TypeScript for the stage line's hooks module under `plugin/hooks/`; PowerShell
   for the one repository-only hook under `.claude/scripts/hooks/`.
 - Host: Claude Code's plugin system. `plugin/.claude-plugin/plugin.json` is the manifest and declares the
-  `showStage` option; `plugin/hooks/hooks.json` wires the five shipped hooks and the stage line's module.
+  `showStage` and `allowScripts` options; `plugin/hooks/hooks.json` wires the shipped hooks and the stage
+  line's module.
 - Database: none.
 - Persistence: the files a run writes under a consuming repository's `docs/`, and a per-user rates cache
   `cost.sh` keeps under `$XDG_CACHE_HOME/tdd-sdlc/`.
 - Messaging / caching: none.
 - External services consumed: the published Claude pricing and models pages, fetched by `cost.sh` over `curl`;
   the public PlantUML server, used only by `docs/diagrams/render.sh`.
-- APIs exposed: seven skills (`/tdd-sdlc:<name>`), fifteen sub-agents the skills spawn, and six script
-  command lines under `plugin/scripts/`.
+- APIs exposed: the skills (`/tdd-sdlc:<name>`), the sub-agents the skills spawn, and the script command lines
+  under `plugin/scripts/`.
 - Contract-first codegen: none — every file is hand-written.
 - Tools on `PATH`: `bash`, `awk`, `sed`, `git`, `find`, `grep`; `jq`, without which the hooks exit silently and
   `cost.sh` refuses to run; `curl` for `cost.sh` to fetch rates and for `render.sh`; `od` for `render.sh`. What

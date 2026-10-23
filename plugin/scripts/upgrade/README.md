@@ -120,16 +120,11 @@ As `rework.sh`: **`bash`, `awk`, `sed`, `git`, `find`, `grep`**, no GNU-only spe
 through a sibling temp file. Windows needs a **Git Bash** prompt. `*.sh` and `*.awk` are pinned to LF in
 `.gitattributes` and `upgrade.sh` is committed with mode `755`.
 
-Whoever installs this has to allow the script in their own permission settings, since permissions are the
-consumer's and not the plugin's. A prefix rule is matched as a literal string, so a quoted path matches no rule
-written bare:
+The allow rule is the plan reader's, in the same shape. Its **Portability** section says what `<root>` is, why
+the quoted spelling is allowed too, and when no rule is needed:
 
 | Install        | Allow rule                                         |
 |----------------|----------------------------------------------------|
 | plain checkout | `Bash(bash .claude/scripts/upgrade/upgrade.sh:*)`  |
 | plugin         | `Bash(bash <root>/scripts/upgrade/upgrade.sh:*)`   |
 | plugin, quoted | `Bash(bash "<root>/scripts/upgrade/upgrade.sh":*)` |
-
-`<root>` is the directory the plugin was installed to, written out in full. Allow the quoted spelling as well as
-the bare one, or an agent that quotes an absolute path is refused by a rule that appears to cover it. Drop the
-`bash ` prefix for a rule covering the script invoked directly.

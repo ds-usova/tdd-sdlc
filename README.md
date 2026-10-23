@@ -173,11 +173,12 @@ Which facts the agents read, who reads each, and what happens when one is absent
 ## Requirements
 
 - `bash`, `awk`, `sed`, `git`, `find`, `grep` on `PATH`. On Windows that is Git Bash.
-- `jq`, for the five shipped hooks and for `cost.sh` that exit silently without it:
+- `jq`, for the shipped hooks and for `cost.sh` that exit silently without it:
   - One hook checks a step agent's assignment and names its work file in the prompt
   - One refuses a commit message that names a plan step id (`ST01`, `GU05`, …)
   - One refuses to archive a task while a stub it stabilized is still unimplemented
   - Two record what a run costs ([`docs/cost-recording.md`](docs/cost-recording.md))
+  - One allows the plugin's own scripts when **Run the plugin's scripts without asking** is on
 - Conventions files. Without them `design-task` and `plan-task` stop and ask for `init-conventions`.
 
 ## Stage line
@@ -209,10 +210,11 @@ loads function hooks.
 
 - The agents need to run your build and tests and to read your code. Grant that, and `implement-plan` runs
   unattended.
-- The plugin's scripts need allow rules. Every one is listed in [`settings.json`](settings.json) at the plugin
-  root; copy them into your `.claude/settings.json` with the path adapted to where the plugin was installed
-  (see [`scripts/design/README.md`](plugin/scripts/design/README.md), Portability), or choose "always allow" on the
-  first prompt.
+- The plugin's scripts prompt on each call until allowed. Turn on **Run the plugin's scripts without asking** in
+  `/config`, and the plugin allows its own scripts and nothing else. It allows only a single command run inside
+  the project. It never allows `design.sh approve`, a `wontfix` or `cost.sh refresh-pricing`. Or add an allow rule per script to your
+  `.claude/settings.json`, in the shape [`scripts/plan/README.md`](plugin/scripts/plan/README.md), Portability,
+  gives.
 - A refused script never stops a run; the skill falls back to reading the file.
 - The plugin commits only where your conventions say so. Silent means no commits.
 

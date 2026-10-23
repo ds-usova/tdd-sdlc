@@ -157,4 +157,77 @@ check "a directory the tree does not hold is ignored" allow "$(hook "$ARCHIVE" '
 overlay hooks/clean "$P"
 check "the archive is allowed once the marker is gone" allow "$(hook "$ARCHIVE" 'mv docs/4-widget docs/implemented/')"
 
+# --- the allow hook: prints "allow" or nothing, so the plain hook() reading does not apply
+ALLOW="$R/scripts/hooks/allow-plugin-scripts.sh"
+# allow_hook OPTION COMMAND [CWD [PROJECT]] - the cwd defaults to the fixture's docs/, the project to the fixture
+allow_hook() {
+  printf '{"tool_input":{"command":%s},"cwd":%s}' "$(printf '%s' "$2" | jq -Rs .)" \
+    "$(printf '%s' "${3:-$P/docs}" | jq -Rs .)" \
+    | CLAUDE_PLUGIN_OPTION_ALLOWSCRIPTS="$1" CLAUDE_PROJECT_DIR="${4-$P}" bash "$ALLOW" \
+    | jq -r '.hookSpecificOutput.permissionDecision'
+}
+allowed=("bash $R/scripts/plan/plan.sh validate docs/4-widget/mod/plan.md"
+         "$R/scripts/design/design.sh settled docs/4-widget"
+         "bash $R/scripts/findings/findings.sh add-bug docs/4-widget --summary \"a 'quoted' crash\""
+         "bash $R/scripts/findings/findings.sh close docs/4-widget RX01 --status fixed"
+         "bash \"$R/scripts/fix/fix.sh\" task docs/4-widget/"
+         "bash '$R/scripts/rework/rework.sh' status docs/4-widget/"
+         "bash $R/scripts/cost/cost.sh report 2>&1")
+if command -v cygpath >/dev/null 2>&1; then
+  allowed+=("bash $(cygpath -m "$R")/scripts/upgrade/upgrade.sh status docs/4-widget/")
+fi
+for c in "${allowed[@]}"; do
+  check "allowScripts on allows: $c" allow "$(allow_hook true "$c")"
+done
+mkdir -p "$P/scripts/plan" && cp "$R/scripts/plan/plan.sh" "$P/scripts/plan/"
+check "allowScripts off says nothing" "" "$(allow_hook false "bash $R/scripts/plan/plan.sh validate x")"
+check "allowScripts unset says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+check "a cwd outside the project says nothing" "" "$(allow_hook true "bash $R/scripts/plan/plan.sh validate x" "$R")"
+check "no project dir says nothing" "" "$(allow_hook true "bash $R/scripts/plan/plan.sh validate x" "$P" '')"
+check "no jq says nothing" "" "$(printf '{"tool_input":{"command":"bash %s/scripts/plan/plan.sh validate x"}}' "$R" \
+  | CLAUDE_PLUGIN_OPTION_ALLOWSCRIPTS=true PATH=/nonexistent "$BASH" "$ALLOW" 2>&1)"
+for c in "bash $R/scripts/plan/plan.sh validate x; rm -rf docs" \
+         "bash $R/scripts/plan/plan.sh validate x && git push" \
+         "bash $R/scripts/plan/plan.sh validate \$(whoami)" \
+         "bash $R/scripts/plan/plan.sh validate x | tee y" \
+         "bash $R/scripts/hooks/record-agent-cost.sh" \
+         "bash $R/scripts/plan/../design/plan.sh x" \
+         "bash $P/scripts/plan/plan.sh validate x" \
+         "bash $R/scripts/plan/plan.shx validate" \
+         "bash scripts/plan/plan.sh validate x" \
+         "bash $R/scripts/design/design.sh approve \"ds-usova\" docs/4-widget" \
+         "bash $R/scripts/cost/cost.sh refresh-pricing" \
+         "bash $R/scripts/findings/findings.sh init /c/Users/x/evil.md --title x" \
+         "bash $R/scripts/findings/findings.sh init C:/Users/x/evil.md" \
+         "bash $R/scripts/findings/findings.sh init ~/evil.md" \
+         "bash $R/scripts/findings/findings.sh init docs/../../evil.md" \
+         "bash $R/scripts/plan/plan.sh stubs --file=/etc/plan.md" \
+         "bash $R/scripts/plan/plan.sh validate \`whoami\`" \
+         "bash $R/scripts/plan/plan.sh validate x > out.md" \
+         "bash $R/scripts/plan/plan.sh validate < in.md" \
+         "bash $R/scripts/plan/plan.sh validate {a,b}" \
+         "bash $R/scripts/plan/plan.sh validate x\\ y" \
+         $'bash '"$R"$'/scripts/plan/plan.sh validate x\nrm -rf docs' \
+         $'bash '"$R"$'/scripts/plan/plan.sh validate x\r' \
+         $'bash '"$R"$'/scripts/plan/plan.sh\tvalidate x' \
+         "bash -c '$R/scripts/plan/plan.sh validate x'" \
+         "bash --rcfile x $R/scripts/plan/plan.sh validate x" \
+         "X=1 bash $R/scripts/plan/plan.sh validate x" \
+         "BASH_ENV=evil.sh bash $R/scripts/plan/plan.sh validate x" \
+         "bash \"$R/scripts/plan/plan.sh\"x validate" \
+         "bash \"$R/scripts/plan/plan.sh validate x" \
+         "bash $R/scripts/plan/plan.sh validate x 2>&1 " \
+         "bash $R/scripts/plan/plan validate x" \
+         "bash $R/scripts/plan/plan.sh tick RU01 --file .?/other/plan.md" \
+         "bash $R/scripts/plan/plan.sh tick RU01 --file [.][.]/x.md" \
+         "bash $R/scripts/plan/plan.sh validate docs/*" \
+         "bash $R/scripts/design/design.sh appr?ve x docs/4-widget" \
+         "bash $R/scripts/plan/plan.sh validate =bash" \
+         "bash $R/scripts/plan/plan.sh stubs --file=~/plan.md" \
+         "bash $R/scripts/plan/plan.sh stubs --file=C:/plan.md" \
+         "bash $R/scripts/findings/findings.sh close docs/4-widget RX01 --status wontfix" \
+         "bash $R/scripts/findings/findings.sh close docs/4-widget RX01 --status=wontfix"; do
+  check "allowScripts on leaves to the user: $c" "" "$(allow_hook true "$c")"
+done
+
 finish

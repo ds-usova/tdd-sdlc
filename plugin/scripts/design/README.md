@@ -119,19 +119,14 @@ The constraints are `plan.sh`'s, for the same reasons: **`bash`, `awk`, `sed`, `
 GNU-only spellings, strict POSIX awk (checked with `gawk --posix`), Git Bash on Windows, `*.sh` and `*.awk` pinned
 to LF in `.gitattributes`, and `design.sh` committed with mode `755`. `bash design.sh …` works either way.
 
-Whoever installs this has to allow the script in their own permission settings, since permissions are the
-consumer's and not the plugin's. A prefix rule is matched as a literal string, so a quoted path matches no rule
-written bare:
+The allow rule is the plan reader's, in the same shape. Its **Portability** section says what `<root>` is, why
+the quoted spelling is allowed too, and when no rule is needed:
 
 | Install        | Allow rule                                       |
 |----------------|--------------------------------------------------|
 | plain checkout | `Bash(bash .claude/scripts/design/design.sh:*)`  |
 | plugin         | `Bash(bash <root>/scripts/design/design.sh:*)`   |
 | plugin, quoted | `Bash(bash "<root>/scripts/design/design.sh":*)` |
-
-`<root>` is the directory the plugin was installed to, written out in full. Allow the quoted spelling as well as
-the bare one, or an agent that quotes an absolute path is refused by a rule that appears to cover it. Drop the
-`bash ` prefix for a rule covering the script invoked directly.
 
 ## Where it stops
 
