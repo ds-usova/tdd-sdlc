@@ -10,13 +10,16 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 input="$(cat)"
-command_text="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')"
+# PowerShell on Windows may name paths with backslashes; every path below is matched as a POSIX one.
+command_text="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' | tr '\134' '/')"
 cwd="$(printf '%s' "$input" | jq -r '.cwd // empty')"
 [ -n "$command_text" ] || exit 0
 
-# An archive is `mv` or `git mv` whose destination is under docs/implemented. Anything else - a
-# commit, a build, a move of some other file - is not this hook's business.
-printf '%s' "$command_text" | grep -Eq '(^|[;&|][[:space:]]*)(git[[:space:]]+)?mv[[:space:]]' || exit 0
+# An archive is `mv`, `git mv` or PowerShell's `Move-Item` (`move`, `mi`) whose destination is under
+# docs/implemented. Anything else - a commit, a build, a move of some other file - is not this hook's
+# business. PowerShell ignores case, so the command word is matched without it.
+printf '%s' "$command_text" \
+    | grep -Eiq '(^|[;&|][[:space:]]*)((git[[:space:]]+)?mv|move-item|move|mi)[[:space:]]' || exit 0
 printf '%s' "$command_text" | grep -Eq 'docs/implemented(/|[[:space:]]|$)' || exit 0
 
 # The source is every argument that looks like a task directory: docs/<n>-<name>, absolute or not.

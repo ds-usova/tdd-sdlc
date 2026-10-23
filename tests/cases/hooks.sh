@@ -147,6 +147,11 @@ check_match "a message file is read" '^deny: .*names RF02\.' "$(hook "$COMMIT" '
 check_match "a --file= message file is read" '^deny: .*names RF02\.' "$(hook "$COMMIT" 'git commit --file=msg.txt')"
 check_match "a heredoc body is read" '^deny: .*names AT01\.' \
   "$(hook "$COMMIT" $'git commit -F - <<EOF\nRetry\n\nsee AT01\nEOF')"
+check_match "a PowerShell here-string body is read" '^deny: .*names AT01\.' \
+  "$(hook "$COMMIT" $'git commit -m @\'\nRetry\n\nsee AT01\n\'@')"
+check_match "a double-quoted here-string body is read" '^deny: .*names AT01\.' \
+  "$(hook "$COMMIT" $'git commit -m @"\nRetry\n\nsee AT01\n"@')"
+check "an email in a message is not a here-string" allow "$(hook "$COMMIT" 'git commit -m "mail me@host"')"
 check_match "each id is named once" 'names DF01, DF02\.' \
   "$(hook "$COMMIT" 'git commit -m "DF01 DF02 DF01"')"
 check "an empty command is ignored" allow "$(hook "$COMMIT" '')"
@@ -159,6 +164,12 @@ check_match "mv into docs/implemented with a marker left is refused" \
   '^deny: The task is not finished.*plan-log.md: .*Widget' "$(hook "$ARCHIVE" 'mv docs/4-widget docs/implemented/')"
 check_match "git mv is refused the same way" '^deny: ' "$(hook "$ARCHIVE" 'git mv docs/4-widget docs/implemented/4-widget')"
 check_match "a chained archive is refused" '^deny: ' "$(hook "$ARCHIVE" 'git add -A && mv docs/4-widget/ docs/implemented/')"
+check_match "PowerShell's Move-Item is refused the same way" '^deny: ' \
+  "$(hook "$ARCHIVE" 'Move-Item docs/4-widget docs/implemented/')"
+check_match "named parameters, backslashes and any case are refused too" '^deny: ' \
+  "$(hook "$ARCHIVE" 'move-item -Path docs\4-widget -Destination docs\implemented\')"
+check_match "the mi alias is refused" '^deny: ' "$(hook "$ARCHIVE" 'mi docs/4-widget docs/implemented/')"
+check "a word that merely starts with mi is not a move" allow "$(hook "$ARCHIVE" 'mkdir docs/implemented/x')"
 check "a move elsewhere is not the hook's business" allow "$(hook "$ARCHIVE" 'mv docs/4-widget docs/old/')"
 check "a commit is not the hook's business" allow "$(hook "$ARCHIVE" 'git commit -m "archive docs/implemented"')"
 check "a directory the tree does not hold is ignored" allow "$(hook "$ARCHIVE" 'mv docs/9-none docs/implemented/')"

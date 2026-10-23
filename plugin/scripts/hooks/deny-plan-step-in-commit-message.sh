@@ -78,8 +78,9 @@ done < <(printf '%s' "$command_text" | awk '
             s = substr(s, RSTART + RLENGTH)
         }
     }')
-# A heredoc: everything after the first line is the message.
-if printf '%s' "$command_text" | grep -q '<<'; then
+# A heredoc, or a PowerShell here-string (@'...'@ or @"..."@): everything after the first line is the
+# message.
+if printf '%s' "$command_text" | grep -Eq '<<|@['"'"'"]'; then
     add_messages < <(printf '%s\n' "$command_text" | tail -n +2)
 fi
 
