@@ -1,3 +1,6 @@
 .idea/
 docs/audit/
 docs/real-runs
+presentation/
+plugin/.claude-plugin/types/
+plugin/tsconfig.json
