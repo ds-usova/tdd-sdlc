@@ -1,6 +1,7 @@
 ---
 description: Set up a repository's conventions documentation — the repo-wide index and its topic files, and a per-module index and its section files — with every statement deduced from what the repository already does. Asks only what the tree cannot answer.
-argument-hint: [ module path, or nothing to cover the whole repository ]
+argument-hint: >-
+  [ module path, or nothing to cover the whole repository ]
 ---
 
 # Initialize Conventions

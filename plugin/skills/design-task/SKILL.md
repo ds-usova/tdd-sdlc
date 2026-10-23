@@ -1,6 +1,7 @@
 ---
 description: Settle a change before any plan exists — a spec the user signs, optional stack-neutral design artifacts, and a log of why. Runs the grill subagent, then puts only the genuinely open questions in front of the user.
-argument-hint: [ description of the feature or task to design, or a backlog entry's id ]
+argument-hint: >-
+  [ description of the feature or task to design, or a backlog entry's id ]
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/design/design.sh *) Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/design/design.sh *)
 ---
 

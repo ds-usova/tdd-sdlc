@@ -1,6 +1,7 @@
 ---
 description: Make one small change to finished code — a label, a default value, a button position, one missed case. If the change alters what the spec promises, it updates that spec and waits for approval first. Otherwise it just makes the change. One module, one new test at most, never the whole test suite.
-argument-hint: [ what to change, in a sentence ]
+argument-hint: >-
+  [ what to change, in a sentence ]
 ---
 
 # Small Change
