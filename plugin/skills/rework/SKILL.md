@@ -75,8 +75,9 @@ Run `rework.sh validate <the directory>` until it exits 0 before presenting anyt
 
 ## Phase 2 — Stop
 
-Present the files and stop. Ask every Open Question in one batch via `AskUserQuestion`, and write each answer
-into the file as its `- A:`.
+Present the files and stop. Ask every Open Question in one batch
+([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**), and write each answer into the file
+as its `- A:`.
 
 **An affected module with performance tests gets the question `plan-task` asks** (**Open Questions**), the tests
 whose entry point a step's files sit under recommended. The answer is read at the close.

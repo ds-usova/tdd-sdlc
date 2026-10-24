@@ -78,11 +78,11 @@ opened. Check every plan in the task directory, `shared/plan.md` included:
   its "no issues found" line instead, and that passes.
 - If an `Action:` or `A:` prescribes a change to the plan's steps or scenarios, confirm the plan text was
   actually updated to match. A decision written next to a finding but never applied to the step is unresolved.
-- **A plan edited since its review is offered a re-review, never given one.** Where a step, scenario or
-  signature changed after the last **Review Findings** entry — an `Action:` applied by hand, an answer that
-  reshaped a step — say so once and ask, via `AskUserQuestion`, whether to spawn `review-plan` on it before
-  going on. Declined, the gate proceeds. Accepted, spawn it as `plan-task`'s **5. Invoke the Review Subagent**
-  says, `plan.sh validate` first; its findings join the log and are actioned like the rest.
+- **A plan edited since its review is offered a re-review, never given one.** Where a step, scenario or signature
+  changed after the last **Review Findings** entry — an `Action:` applied by hand, an answer that reshaped a step — say
+  so once and ask the user ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**) whether to
+  spawn `review-plan` on it before going on. Declined, the gate proceeds. Accepted, spawn it as `plan-task`'s **5.
+  Invoke the Review Subagent** says, `plan.sh validate` first; its findings join the log and are actioned like the rest.
 
 **One unready plan stops the task, with nothing started.** List what is unresolved and ask the user. If they
 resolve it in the conversation, write their answers into the plan or its log, apply the resulting step changes,

@@ -102,11 +102,11 @@ Then write every `fix.md` with its `fix-log.md`, and run `fix.sh validate <the d
 
 Present the files and stop. Nothing touches a source file until the user asks for the steps to be applied.
 
-**Open Questions are rare here.** One is written only where the diagnosis needs a call the user must make, or
-where the fix settles a decision worth an ADR under the Follow-Up conventions, or where an affected module has
-performance tests. That module gets the question `plan-task` asks (**Open Questions**), the tests whose entry
-point the fix's path reaches recommended. Ask them in one batch via `AskUserQuestion` and write each answer in as
-`- A:`.
+**Open Questions are rare here.** One is written only where the diagnosis needs a call the user must make, or where the
+fix settles a decision worth an ADR under the Follow-Up conventions, or where an affected module has performance tests.
+That module gets the question `plan-task` asks (**Open Questions**), the tests whose entry point the fix's path reaches
+recommended. Ask them in one batch ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**) and
+write each answer in as `- A:`.
 
 **A change the user rules out of scope here is filed now**, as a deferred change in the backlog. Its origin is
 the answered `OQ` that records the decision ([`backlog.md`](../../templates/backlog.md)). Nothing else is

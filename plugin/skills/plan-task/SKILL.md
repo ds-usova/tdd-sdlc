@@ -494,9 +494,9 @@ How to apply them:
 - Lead with the plan's **Architecture Decisions** section, then link the complete generated plan.
 - **Say that the spec was marked approved**, where step 1 wrote the line.
 - **Report what step 6 applied** — the findings' IDs and a clause each, in one short list.
-- **Ask what is still open, in one batch, via `AskUserQuestion`** — every unanswered Open Question, every `decision`
-  finding, and anything escalated, each with the options that are actually defensible and a recommendation first. Do
-  not print them and wait for the file to come back edited.
+- **Ask what is still open, in one batch** ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the
+  user**) — every unanswered Open Question, every `decision` finding, and anything escalated, each with the options that
+  are actually defensible and a recommendation first. Do not print them and wait for the file to come back edited.
 - **Write each answer into the files verbatim**, as the `- A:` under its question in the plan or the `- Action:`
   under its finding in the log, and correct anything elsewhere in the plan that the answer invalidates in the
   same edit. An answer that prescribes content is quoted, not summarized.

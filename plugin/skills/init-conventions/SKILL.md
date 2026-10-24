@@ -117,9 +117,10 @@ Collect every `TBD` and retry each against the tree once: a gap the code answers
 never asked. **Every TBD that survives is put to the user**, each with the options the repository makes defensible
 and a recommendation first.
 
-`AskUserQuestion` takes four questions per call, so this is as many calls as the count needs — four per round,
-grouped by file, until each TBD has been asked exactly once. "One batch" means before hand-over, not one tool
-call. Selecting a few "most consequential" TBDs and leaving the rest in the files is a defect.
+One call takes as many questions as the host allows ([`templates/sub-agents.md`](../../templates/sub-agents.md),
+**Asking the user**), so this is as many calls as the count needs — a full call per round, grouped by file, until each
+TBD has been asked exactly once. "One batch" means before hand-over, not one tool call. Selecting a few "most
+consequential" TBDs and leaving the rest in the files is a defect.
 
 Write the answers into the files.
 

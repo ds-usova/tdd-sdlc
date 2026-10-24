@@ -53,8 +53,8 @@ closing report says so.
 | How old a release must be      | a minimum age, or any                   | ask, as below                            |
 | What checks the lock file      | an integrity command                    | not checked                              |
 
-**The minimum release age, where the conventions are silent, is asked before the survey.** Ask one
-`AskUserQuestion` with two questions:
+**The minimum release age, where the conventions are silent, is asked before the survey.** Ask the user one call with
+two questions ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**):
 
 - the minimum age: 7 days (recommended), 14 days, or any;
 - write the answer into the conventions beside the other dependency facts (recommended), or ask on every run.
@@ -129,10 +129,11 @@ Run `upgrade.sh validate <the directory>` until it exits 0 before presenting any
 Present the files and stop. Nothing touches a build file or a source file until the user asks for the steps to
 be applied.
 
-**Where the conventions leave the choice open, ask it here**, once, via `AskUserQuestion` with `multiSelect`:
-each proposed dependency is an option, its current and target version and its guide's verdict in the
-description. A dependency left unselected keeps its row in `## Survey` with `Status: deferred` and gets no
-step. A major the conventions call "its own story" is listed and not offered.
+**Where the conventions leave the choice open, ask it here**, once, as one question that takes several answers
+([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**): each proposed dependency is an
+option, its current and target version and its guide's verdict in the description. A dependency left unselected keeps
+its row in `## Survey` with `Status: deferred` and gets no step. A major the conventions call "its own story" is listed
+and not offered.
 
 Open Questions beyond that are rare: a guide that offers two migration paths, a vulnerability whose fix is only
 in a major or only in a release too new. One more where an affected module has performance tests: the question

@@ -39,7 +39,8 @@ filed.
 
 ### A test that passed on re-run
 
-Ask about every such test in `AskUserQuestion`, one question per test, four to a call:
+Ask the user about every such test ([`sub-agents.md`](sub-agents.md), **Asking the user**), one question per test, as
+many to a call as the host allows:
 
 - add it to the module's known unstable tests and go on (recommended);
 - stop the run.

@@ -9,8 +9,8 @@ A step-carrying implementation spawn identifies its work as
 
 ## Your host
 
-**The tools you have name your host.** Read your host file before your first spawn. It gives the tools for each
-shape below, and how an agent type is named.
+**The tools you have name your host.** Read your host file before your first spawn or question. It gives the
+tools for each shape below, how an agent type is named, and how the user is asked.
 
 | Your tools include | Your host file                                 |
 |--------------------|------------------------------------------------|
@@ -29,6 +29,13 @@ Every spawn takes one of four shapes. Your host file says how each is done where
 **A turn that ends with its children running is not a return.** It says what it spawned and that it is waiting:
 "spawned A, B and C, waiting". A turn that ends because a question came up is a blocker and says so. Never end a
 turn saying only "waiting".
+
+## Asking the user
+
+**A question for the user goes through your host's ask tool, never as plain text.** Your host file names the
+tool, how many questions one call takes, and how a question takes several answers.
+
+## Spawn rules
 
 **Every spawn passes `model`**, from the module conventions — the executing model for step work and the plan fact
 check, the deciding model for planning, review and the refactor pass. Only a module whose conventions name no
@@ -78,7 +85,7 @@ steps file; the return is an `RL` entry in its log. Wait for the agent to return
 - **Something was missed** — a step of the wrong kind, a file or call site no step names, a step missing: amend
   the files.
 - **The user's call** — a test asserting behaviour no step names, a change the approved files rule out: ask it via
-  `AskUserQuestion`, write the answer as the `OQ`'s `- A:`, then amend the files.
+  the user as **Asking the user** says, write the answer as the `OQ`'s `- A:`, then amend the files.
 
 Each amendment is an `RL` note in the log. A struck step keeps its row with `abandoned — <why>` on its header; an
 ID is never reused. Fill the return's `Resolved:`, run the skill's `validate` until it exits 0, and re-spawn the

@@ -128,7 +128,8 @@ or `wontfix · <why>`. The run's report names the block with it. What happens to
 | keep closed entries          | moves to `## Closed`, newest first, with `Status` as its first line      |
 | nothing                      | waits for the question below                                             |
 
-**The conventions silent, ask before closing**, in one `AskUserQuestion` with two questions:
+**The conventions silent, ask before closing**, in one call with two questions ([`sub-agents.md`](sub-agents.md),
+**Asking the user**):
 
 - remove closed entries (recommended), or keep them under `## Closed`;
 - write the answer into the repository conventions beside the backlog's place (recommended), or ask each time.

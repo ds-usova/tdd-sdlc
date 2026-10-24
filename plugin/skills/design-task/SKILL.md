@@ -79,11 +79,11 @@ repository facts that constrain the design.
 If a module has no conventions file, record a `must-decide` decision asking the user to run `init-conventions`.
 Never silently guess a module's conventions.
 
-**An open critical entry in an affected module is asked about once, here.** Read the backlog's open entries
-whose `Priority` is `critical` ([`backlog.md`](../../templates/backlog.md)). Keep those whose `Module` names an
-affected module. Where any remain, ask the user in one `AskUserQuestion`: take those entries first, or go on
-with this task. One question, whatever the count. Going on is not recorded anywhere. An entry in a module this
-task does not touch is not asked about.
+**An open critical entry in an affected module is asked about once, here.** Read the backlog's open entries whose
+`Priority` is `critical` ([`backlog.md`](../../templates/backlog.md)). Keep those whose `Module` names an affected
+module. Where any remain, ask the user in one call ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking
+the user**): take those entries first, or go on with this task. One question, whatever the count. Going on is not
+recorded anywhere. An entry in a module this task does not touch is not asked about.
 
 ## 3. Read What Already Exists
 
@@ -361,10 +361,10 @@ Read the spec's **Decisions** section back after the grill has run and act on it
 
 - **Try every `must-decide` against the repository once more** before it reaches the user. An entry the code
   answers stops being an entry: it becomes a **Findings** row with its evidence, and the user never sees it.
-- **Ask the rest in a single round**, via `AskUserQuestion` — every remaining `must-decide` in one batch, each with
-  the options that are actually defensible and a recommendation first. One question is one entry. Where there are
-  more entries than the tool takes in one call, the rest go in a second call in the same turn — never two entries
-  folded into one question.
+- **Ask the rest in a single round** ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Asking the user**) —
+  every remaining `must-decide` in one batch, each with the options that are actually defensible and a recommendation
+  first. One question is one entry. Where there are more entries than the tool takes in one call, the rest go in a
+  second call in the same turn — never two entries folded into one question.
 - **Write the answers back**: `Answer:` filled in and `Basis: decided (user, <date>)` in the spec; the
   alternative, the reasoning and the files in the log's **Decision Bases**. Anything the user's answer
   invalidates elsewhere — a diagram branch, a table row, a concern's verdict — is
