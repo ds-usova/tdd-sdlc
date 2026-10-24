@@ -25,8 +25,8 @@ architecture-enforcement test.
 
 ## 2. Spawn the Fact Check
 
-Spawn [`review-plan-facts`](review-plan-facts.md) with `run_in_background: false`, as
-[`sub-agents.md`](../templates/sub-agents.md) says for one agent. Run it on the model the module conventions name
+Spawn [`review-plan-facts`](review-plan-facts.md) in the **one agent** shape
+[`sub-agents.md`](../templates/sub-agents.md) gives. Run it on the model the module conventions name
 for executing work. Pass the plan file path, and say so where your own prompt says `plan.sh validate` was
 refused. On a re-review, also pass the IDs of the items changed since the last pass: the items the log's
 `Action:` lines name, and every item an answer rewrote.

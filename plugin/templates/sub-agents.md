@@ -1,53 +1,34 @@
 # Sub-agents
 
-How an agent is spawned, waited for, resumed and answered, in this harness. Written once here and linked from
-every skill and agent that spawns or is spawned. What a spawned agent is *told* — its step, its scenarios, its
-conventions — is the spawning skill's; only the mechanics are here.
+How an agent is spawned, waited for, resumed and answered. Written once here and linked from every skill and
+agent that spawns or is spawned. What a spawned agent is *told* — its step, its scenarios, its conventions — is
+the spawning skill's; only the mechanics are here.
 
 A step-carrying implementation spawn identifies its work as
 [`agent-assignments.md`](agent-assignments.md) requires.
 
+## Your host
+
+**The tools you have name your host.** Read your host file before your first spawn. It gives the tools for each
+shape below, and how an agent type is named.
+
+| Your tools include | Your host file                                 |
+|--------------------|------------------------------------------------|
+| `Agent`            | [`hosts/claude-code.md`](hosts/claude-code.md) |
+| `task`             | `hosts/copilot-cli.md`                         |
+
 ## Spawning and waiting
 
-**A turn that ends does not resume.** Nothing re-invokes an orchestrator when a run it started finishes or an
-agent it spawned reports.
+Every spawn takes one of four shapes. Your host file says how each is done where you run:
 
-**Which shapes are available depends on who is waiting.** `TaskOutput` and `SendMessage` reach an orchestrator
-running as a session and do not reach one running as a sub-agent.
+- **one agent** — run one agent and use its result.
+- **a wave** — run several agents at once. Never spawn a wave one bundle at a time in the **one agent** shape.
+- **continue an agent** — resume an agent with the context it built.
+- **run a suite or a script** — in the foreground, waited for to the end.
 
-### A session waits inside the call
-
-| To                                              | Do                                                                                                                                                                                                                       |
-|-------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| run one agent and use its result                | `Agent` with `run_in_background: false`; the call returns its report                                                                                                                                                      |
-| run several at once — a wave                    | every `Agent` call with `run_in_background: true`, then one `TaskOutput(<its id>, block: true, timeout)` per agent, in the same turn, before anything else. Never one blocking `Agent` call per bundle                     |
-| continue an agent with the context it built     | `SendMessage` to its id — the harness resumes it **in the background**, whatever it says — and, as the very next call, `TaskOutput(<its id>, block: true, timeout)` with a timeout generous enough for the work; that call's result is the resumed turn's report |
-| run a suite or a script                         | the foreground shell with a timeout for the whole thing; a background run with a watch on its file is not waiting                                                                                                          |
-
-As a session, a background spawn or a resume not followed by its `TaskOutput`, or a run backgrounded and
-watched, all end the turn with the work mid-flight. `TaskOutput` is the wait; the notification the harness sends
-when a background agent finishes re-invokes nobody.
-
-### A sub-agent orchestrator waits inline for one agent and hands a wave back
-
-With no `TaskOutput`, these are the only two shapes available. Each answers a different situation:
-
-| Spawning                                                             | Do                                                                                                       | Costs                                                   |
-|----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
-| one agent — a stabilization step, a refactor pass, one re-delegation | `run_in_background: false`; the call returns its report                                                  | nothing                                                 |
-| more than one at once — a wave                                       | spawn every bundle with `run_in_background: true`, then end the turn naming the agents it is waiting for | the level above must resume it, one round trip per wave |
-
-**Never spawn a wave one bundle at a time with `run_in_background: false`.**
-
-**Handing a wave back is not returning mid-decision.** A turn that ends with its children running says what it
-spawned and that it is waiting: "spawned A, B and C, waiting". A turn that ends because a question came up is a
-blocker and says so. Never end a turn saying only "waiting".
-
-A suite or a script is still waited for in the foreground, whichever shape is chosen.
-
-Where the level above sees an agent return with children in flight, it resumes that agent with one message once
-they finish; the harness's task-notification is the signal, and it arrives at that level. A grandchild's report
-arrives there too, so the level above relays it rather than expecting the middle agent to have seen it.
+**A turn that ends with its children running is not a return.** It says what it spawned and that it is waiting:
+"spawned A, B and C, waiting". A turn that ends because a question came up is a blocker and says so. Never end a
+turn saying only "waiting".
 
 **Every spawn passes `model`**, from the module conventions — the executing model for step work and the plan fact
 check, the deciding model for planning, review and the refactor pass. Only a module whose conventions name no

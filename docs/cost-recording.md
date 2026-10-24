@@ -230,8 +230,8 @@ usage. The hook groups the assistant lines by `message.id`, keeps the last line 
 A line without a `message.id` is a group of its own. A message without the cache write split is counted at
 the 5-minute TTL.
 
-An agent can stop more than once: a pipeline that hands a wave back stops, is resumed, and stops again, and the
-hook fires each time. Every stop appends a line summed over the whole transcript so far. The last line per
+An agent can stop more than once: a pipeline that ends its turn with a wave running stops, is re-invoked by the
+wave's completion notices, and stops again, and the hook fires each time. Every stop appends a line summed over the whole transcript so far. The last line per
 `id` holds every earlier one. The report keeps that line and drops the rest.
 
 ### Idle windows

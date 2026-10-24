@@ -308,7 +308,8 @@ File format numbers and their changes live in
   - **Fallback:** uncertain or overlapping fallout returns to one sequential owner.
 
 - **Whole-wave launch**
-  - **Rule:** start every agent in a wave in the background, then collect the wave with `TaskOutput`.
+  - **Rule:** start every agent in a wave at once, in the wave shape the host file gives. In Claude Code that is
+    every `Agent` call in one message.
   - **Why:** separate blocking `Agent` calls may serialize the work. This happened in a real four-bundle wave.
 
 - **Project-defined bundle affinity**

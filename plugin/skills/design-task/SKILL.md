@@ -325,8 +325,9 @@ once.
 
 Never perform the grill in this context instead of spawning the agent.
 
-**A task going past a grill a second time goes back to the same agent**, with `SendMessage` to the `agentId`
-its first run answered with, saying what changed since. Spawn a fresh agent only for the first pass, for a grill
+**A task going past a grill a second time goes back to the same agent**, in the **continue an agent** shape
+[`templates/sub-agents.md`](../../templates/sub-agents.md) gives, with the id its first run answered with, saying
+what changed since. Spawn a fresh agent only for the first pass, for a grill
 of a different kind, or when the first one is no longer reachable.
 
 ### Landing the Report

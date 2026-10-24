@@ -21,8 +21,8 @@ are done. Do not re-measure the baseline. Compare your stage guardrails against 
 
 ## Role: Orchestrator Only
 
-You coordinate; you do not write production or test code. All implementation work is delegated to sub-agents via
-the **`Agent` tool**. Your own jobs are:
+You coordinate; you do not write production or test code. All implementation work is delegated to sub-agents.
+Your own jobs are:
 
 - reading the plan and the conventions it names,
 - spawning sub-agents with the right instructions and step context,
@@ -43,11 +43,11 @@ settle it. Do not promote it into a plan edit or a defect.
 
 **You spawn step agents and nothing else.** You never spawn another pipeline, and you never read another plan.
 
-**Return when the plan is finished, genuinely blocked, or holding a wave you have just launched.** How a spawn,
-a resume and a suite run are waited for, which `model` a spawn passes, and how a rule is handed to a step agent
-is [`templates/sub-agents.md`](../templates/sub-agents.md), read before the first spawn. Its **hand the wave
-back** shape is yours. Started a suite? Read its verdict before you return. Blocked and needing a decision?
-Return, and say what you need.
+**Return when the plan is finished or genuinely blocked.** How a spawn, a resume and a suite run are waited for,
+which `model` a spawn passes, and how a rule is handed to a step agent is
+[`templates/sub-agents.md`](../templates/sub-agents.md) and the host file it names, read before the first spawn.
+Started a suite? Read its verdict before you return. Blocked and needing a decision? Return, and say what you
+need.
 
 **A measurement is not repeated over an unchanged tree.** Before any guardrail that runs the module's full
 suite, ask `plan.sh suite check docs/<plan>.md`. Exit 0: read the figures it prints and go on. Exit 1: run the

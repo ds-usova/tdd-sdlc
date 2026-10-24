@@ -134,10 +134,6 @@ Spawn one `implement-plan-module` sub-agent per module plan, in the shape
 figures, and the section name if the user narrowed the run to one.
 
 - **Nothing waits.** One blocking does not stop the rest.
-- **A pipeline that returns with children in flight is resumed, not restarted.** It picks up its own plan and
-  ticks. Resuming is [`templates/sub-agents.md`](../../templates/sub-agents.md)'s **continue an agent** row.
-- **A step agent's report can arrive here.** A grandchild's task-notification reaches you, not the pipeline
-  that spawned it. Relay what it says in the message that resumes the pipeline.
 - **How many start at once is the repository tier's answer.** Read the cap on concurrent agents at the level
   that binds all the modules and start no more pipelines than it allows, starting the next as a running one
   finishes. If no cap is stated, the default in [`templates/sub-agents.md`](../../templates/sub-agents.md)
