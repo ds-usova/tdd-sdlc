@@ -77,8 +77,8 @@ one for deciding work.
    also names your plan's path.**
 
 **Addressing the plan.** Every checklist item carries an ID (`GU07`). Read and write them with `plan.sh`, at
-`scripts/plan/plan.sh` under `${CLAUDE_PLUGIN_ROOT}` when installed as a plugin and under `.claude/` in a plain
-checkout. Its README sits beside it.
+`scripts/plan/plan.sh` under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../templates/sub-agents.md),
+**Your host**) when installed as a plugin and under `.claude/` in a plain checkout. Its README sits beside it.
 
 **The plan file is a positional argument on every call, and it comes last.** There is no `--plan` flag. `tick` and
 `show` take any number of IDs in one call and reject a shell loop around them. Batch the IDs:

@@ -6,13 +6,15 @@ used, and what proves it, is [`applying-a-step.md`](applying-a-step.md).
 Every step carries an ID, its kind, and one clause of what it does. IDs are `WK01` upward across the whole rework,
 assigned once, never renumbered.
 
-**`rework.sh validate` checks the result** — a duplicate ID, an unrecognized kind, a line the kind does not
-take, a line the kind owes, a placeholder value, a `files:` with no bullet under it, a `survives:` naming no
-tier, a `needs:` or `disables:` naming a step nothing defines, an Open Question with no answer, a fenced block
-that never closes, a missing log, a Run Log or an Attempts section, or an `RL` or `AT` entry, in the steps file, and an `RL` entry in the log outside
-its Run Log, numbered below the one before it, or naming no step the steps file defines. Run it on every steps file before handing the rework over, and
-again after writing any answer. The script ships with the skill at `scripts/rework/rework.sh` — under
-`${CLAUDE_PLUGIN_ROOT}` when installed as a plugin, under `.claude/` in a plain checkout.
+**`rework.sh validate` checks the result** — a duplicate ID, an unrecognized kind, a line the kind does not take, a line
+the kind owes, a placeholder value, a `files:` with no bullet under it, a `survives:` naming no tier, a `needs:` or
+`disables:` naming a step nothing defines, an Open Question with no answer, a fenced block that never closes, a missing
+log, a Run Log or an Attempts section, or an `RL` or `AT` entry, in the steps file, and an `RL` entry in the log outside
+its Run Log, numbered below the one before it, or naming no step the steps file defines. Run it on every steps file
+before handing the rework over, and again after writing any answer. The script ships with the skill at
+`scripts/rework/rework.sh` — under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain
+checkout.
 
 A step given up on keeps its row and its open box, with `abandoned — <why>` at the end of its header;
 `status` counts it closed and lists it apart from the open ones.

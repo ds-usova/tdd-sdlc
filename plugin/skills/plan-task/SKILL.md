@@ -44,11 +44,11 @@ Cite a decision or a finding by its clause, never by its number alone — "DN02,
 - **`design.sh settled` exits non-zero** — stop and repeat what it printed. Those entries decide what the
   steps are.
 - **`design.sh approved` exits non-zero** — run `design.sh approve "<who>" <task>` with `<who>` the output of
-  `git config user.name`, or `the user` where that is empty. Then `approved` again, and go on. Say in step 7
-  that the spec was marked approved.
-  The script ships with the `design-task` skill at `scripts/design/design.sh` — under `${CLAUDE_PLUGIN_ROOT}` when
-  installed as a plugin, under `.claude/` in a plain checkout. Refused or absent is not non-zero: tell the user
-  once as [`scripts/README.md`](../../scripts/README.md) says, then read the spec's `Basis:` lines yourself.
+  `git config user.name`, or `the user` where that is empty. Then `approved` again, and go on. Say in step 7 that the
+  spec was marked approved. The script ships with the `design-task` skill at `scripts/design/design.sh` — under
+  `${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when
+  installed as a plugin, under `.claude/` in a plain checkout. Refused or absent is not non-zero: tell the user once as
+  [`scripts/README.md`](../../scripts/README.md) says, then read the spec's `Basis:` lines yourself.
 
 **A design gap found while planning goes back to the spec or relevant artifact, never into the plan.** A gap is a case neither
 the spec's **Decisions** nor the log's **Findings** covers. Where the repository answers it, write a
@@ -284,10 +284,10 @@ follows for a test that meets it — and let the step agent decide test by test 
 are in `step-formats.md`'s **Existing-test updates rule**.
 
 `plan.sh validate` checks the result: the plan's shape, its step lines and the log, as
-[`scripts/plan/README.md`](../../scripts/plan/README.md) **What `validate` checks** lists. Run it before handing
-the plan over, and again after applying findings. The script ships with these instructions at
-`scripts/plan/plan.sh` — under `${CLAUDE_PLUGIN_ROOT}` when installed as a plugin, under `.claude/` in a plain
-checkout.
+[`scripts/plan/README.md`](../../scripts/plan/README.md) **What `validate` checks** lists. Run it before handing the
+plan over, and again after applying findings. The script ships with these instructions at `scripts/plan/plan.sh` — under
+`${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when
+installed as a plugin, under `.claude/` in a plain checkout.
 
 #### Stabilization
 

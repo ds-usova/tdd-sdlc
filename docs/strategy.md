@@ -354,6 +354,8 @@ File format numbers and their changes live in
     under `plugins/cache/`, per version. A `bin/` directory would remove the path, but claude.ai refuses to install
     a plugin that has one.
   - **Trade-off:** off by default, since allowing commands is the operator's call.
+  - **Copilot CLI:** it has no plugin options, so a `.tdd-sdlc.json` at the project root turns it on. A committed
+    file decides for everyone who clones the repository; the hook still allows only the plugin's own scripts.
 
 ### Proportional cost
 

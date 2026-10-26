@@ -181,6 +181,22 @@ Which facts the agents read, who reads each, and what happens when one is absent
   - One allows the plugin's own scripts when **Run the plugin's scripts without asking** is on
 - Conventions files. Without them `design-task` and `plan-task` stop and ask for `init-conventions`.
 
+## Configuration
+
+| Setting                                                      | Default | Claude Code                    | Copilot CLI      |
+|--------------------------------------------------------------|---------|--------------------------------|------------------|
+| **Show the running stage** (`showStage`)                     | on      | `/config`                      | no stage line    |
+| **Run the plugin's scripts without asking** (`allowScripts`) | off     | `/config`, or `.tdd-sdlc.json` | `.tdd-sdlc.json` |
+
+Copilot CLI has no plugin options, so the plugin reads `.tdd-sdlc.json` at the project root:
+
+```json
+{ "allowScripts": true }
+```
+
+Commit it and it holds for everyone who clones the repository. List it in `.gitignore` and it holds for you
+alone. On Copilot, `init-conventions` asks which, and writes the file.
+
 ## Stage line
 
 While framework agents run, the band above the prompt shows each plan's stage and how many of its items are done:
@@ -203,18 +219,18 @@ The stages:
 - `🧪 verify` — the plan's orchestrator runs no step: it checks a wave or prepares the next.
 
 `red` and `green` add the test level, `unit`, `integration` or `system`; `×N` counts agents running at once.
-Three plans are shown in full; the rest are counted as `+N`. Turn it off in `/config` with **Show the running stage**. It needs a Claude Code that
-loads function hooks.
+Three plans are shown in full; the rest are counted as `+N`. Turn it off with **Show the running stage**
+([Configuration](#configuration)). It needs a Claude Code that loads function hooks.
 
 ## Permissions
 
 - The agents need to run your build and tests and to read your code. Grant that, and `implement-plan` runs
   unattended.
-- The plugin's scripts prompt on each call until allowed. Turn on **Run the plugin's scripts without asking** in
-  `/config`, and the plugin allows its own scripts and nothing else. It allows only a single command run inside
-  the project. It never allows `design.sh approve`, a `wontfix` or `cost.sh refresh-pricing`. Or add an allow rule per script to your
-  `.claude/settings.json`, in the shape [`scripts/plan/README.md`](plugin/scripts/plan/README.md), Portability,
-  gives.
+- The plugin's scripts prompt on each call until allowed. Turn on **Run the plugin's scripts without asking**
+  ([Configuration](#configuration)), and the plugin allows its own scripts and nothing else. It allows only a
+  single command run inside the project. It never allows `design.sh approve`, a `wontfix` or
+  `cost.sh refresh-pricing`. Or, on Claude Code, add an allow rule per script to your `.claude/settings.json`, in
+  the shape [`scripts/plan/README.md`](plugin/scripts/plan/README.md), Portability, gives.
 - A refused script never stops a run; the skill falls back to reading the file.
 - The plugin commits only where your conventions say so. Silent means no commits.
 

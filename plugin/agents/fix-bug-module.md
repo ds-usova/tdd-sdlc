@@ -30,9 +30,9 @@ sequence runs each time it is reached.
 
 ## The Mechanics
 
-`fix.sh` ships with the skill at `scripts/fix/fix.sh` — under `${CLAUDE_PLUGIN_ROOT}` when installed as a
-plugin, under `.claude/` in a plain checkout — README beside it, and is how you read the file and write the
-log:
+`fix.sh` ships with the skill at `scripts/fix/fix.sh` — under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](../templates/sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain
+checkout — README beside it, and is how you read the file and write the log:
 
 | Need                    | Command                                                     |
 |-------------------------|-------------------------------------------------------------|

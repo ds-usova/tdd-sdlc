@@ -5,17 +5,19 @@ agent that spawns or is spawned. What a spawned agent is *told* — its step, it
 the spawning skill's; only the mechanics are here.
 
 A step-carrying implementation spawn identifies its work as
-[`agent-assignments.md`](agent-assignments.md) requires.
+[`agent-assignments.md`](agent-assignments.md) requires. A framework agent's prompt runs with an assignment header
+the plugin's hook prepends. That header is expected: never relaunch an agent because its prompt carries it.
 
 ## Your host
 
-**The tools you have name your host.** Read your host file before your first spawn or question. It gives the
-tools for each shape below, how an agent type is named, and how the user is asked.
+**The tools you have name your host.** Read your host file before your first spawn or question, and before a
+plugin script where `${CLAUDE_PLUGIN_ROOT}` is left unexpanded. It gives the tools for each shape below, how an
+agent type is named, how the user is asked, and where the plugin's scripts are.
 
 | Your tools include | Your host file                                 |
 |--------------------|------------------------------------------------|
 | `Agent`            | [`hosts/claude-code.md`](hosts/claude-code.md) |
-| `task`             | `hosts/copilot-cli.md`                         |
+| `task`             | [`hosts/copilot-cli.md`](hosts/copilot-cli.md) |
 
 ## Spawning and waiting
 

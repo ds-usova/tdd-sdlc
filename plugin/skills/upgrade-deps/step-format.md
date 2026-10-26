@@ -6,14 +6,14 @@ runs and owes is [`applying-a-step.md`](applying-a-step.md).
 Every step carries an ID, its kind, the dependency, and the versions it moves between. IDs are `UP01` upward
 across the whole upgrade, assigned once, never renumbered.
 
-**`upgrade.sh validate` checks the result** — a duplicate ID, an unrecognized kind, a line the kind does not
-take, a line the kind owes, a placeholder value, a `files:` with no bullet under it, a `change:` naming no
-place, a `needs:` naming a step nothing defines, an Open Question with no answer, a steps file with no log
-beside it, an attempt or run-log entry left in the steps file, and in the log an attempt missing a line or its
-evidence, an `RL` entry outside `## Run Log` or numbered below the one before it, and a `kept back` entry
-missing what kept it or what would unblock it. The script ships with the skill at
-`scripts/upgrade/upgrade.sh` — under `${CLAUDE_PLUGIN_ROOT}` when installed as a plugin, under `.claude/` in a
-plain checkout.
+**`upgrade.sh validate` checks the result** — a duplicate ID, an unrecognized kind, a line the kind does not take, a
+line the kind owes, a placeholder value, a `files:` with no bullet under it, a `change:` naming no place, a `needs:`
+naming a step nothing defines, an Open Question with no answer, a steps file with no log beside it, an attempt or
+run-log entry left in the steps file, and in the log an attempt missing a line or its evidence, an `RL` entry outside
+`## Run Log` or numbered below the one before it, and a `kept back` entry missing what kept it or what would unblock it.
+The script ships with the skill at `scripts/upgrade/upgrade.sh` — under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain
+checkout.
 
 ```
 - [ ] UP01 · bump · `org.assertj:assertj-core` 3.24.2 -> 3.26.3

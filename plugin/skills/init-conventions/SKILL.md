@@ -83,9 +83,10 @@ workflow, and never mention agents.
 **The test for `agent.md` is whether the fact survives without an agent.** What runs when a change is finished
 survives, so it is `follow-up.md`. A sub-agent model does not survive, and belongs in `agent.md`.
 
-The `conventions/` templates — under `${CLAUDE_PLUGIN_ROOT}/templates/` when this framework is installed as a
-plugin, under `.claude/templates/` in a plain checkout — are the module tier as blank files, one per row above
-plus the index. Their placeholders are the questions to answer; the survey supplies the answers.
+The `conventions/` templates — under `${CLAUDE_PLUGIN_ROOT}/templates/` (left unexpanded:
+[`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when this framework is installed as a plugin, under
+`.claude/templates/` in a plain checkout — are the module tier as blank files, one per row above plus the index. Their
+placeholders are the questions to answer; the survey supplies the answers.
 
 The split above is the default shape, not a requirement. What the other skills read is the list of facts in
 `contract.md`, beside those templates. An existing conventions layout that the index leads to holds those
@@ -121,6 +122,10 @@ One call takes as many questions as the host allows ([`templates/sub-agents.md`]
 **Asking the user**), so this is as many calls as the count needs — a full call per round, grouped by file, until each
 TBD has been asked exactly once. "One batch" means before hand-over, not one tool call. Selecting a few "most
 consequential" TBDs and leaving the rest in the files is a defect.
+
+Where your host file has a **Plugin settings** section and `.tdd-sdlc.json` sets no `allowScripts`, add one question
+to the round: run the plugin's scripts without a prompt — yes for everyone (the file committed), yes for this user
+(the file listed in `.gitignore`), or no. Write `true` or `false` to the file.
 
 Write the answers into the files.
 

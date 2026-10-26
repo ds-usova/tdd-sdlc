@@ -205,6 +205,31 @@ check "a cwd outside the project says nothing" "" "$(allow_hook true "bash $R/sc
 check "no project dir says nothing" "" "$(allow_hook true "bash $R/scripts/plan/plan.sh validate x" "$P" '')"
 check "no jq says nothing" "" "$(printf '{"tool_input":{"command":"bash %s/scripts/plan/plan.sh validate x"}}' "$R" \
   | CLAUDE_PLUGIN_OPTION_ALLOWSCRIPTS=true PATH=/nonexistent "$BASH" "$ALLOW" 2>&1)"
+
+# The project file turns it on where the host has no plugin options
+GITRUN="git -c alias.run-script='!bash' run-script"
+printf '{"allowScripts": true}\n' > "$P/.tdd-sdlc.json"
+check "the project file allows with the option unset" allow \
+  "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+check "the project file allows the Copilot git form" allow \
+  "$(allow_hook '' "$GITRUN \"$R/scripts/plan/plan.sh\" validate docs/4-widget/mod/plan.md")"
+check "the git form still refuses a human gate" "" \
+  "$(allow_hook '' "$GITRUN \"$R/scripts/design/design.sh\" approve x docs/4-widget")"
+check "another git alias is left to the user" "" \
+  "$(allow_hook '' "git -c alias.x='!bash' x \"$R/scripts/plan/plan.sh\" validate x")"
+check "a second -c is left to the user" "" \
+  "$(allow_hook '' "git -c core.pager=evil -c alias.run-script='!bash' run-script \"$R/scripts/plan/plan.sh\" x")"
+# Copilot's own payload: the shell tool reported as Bash, its extra fields, a Windows cwd
+cwd="$P"; command -v cygpath >/dev/null 2>&1 && cwd="$(cygpath -w "$P")"
+check "Copilot's payload is allowed" allow "$(printf '{"hook_event_name":"PreToolUse","cwd":%s,"tool_name":"Bash",
+  "tool_input":{"command":%s,"description":"Run plan","mode":"sync","initial_wait":600}}' \
+  "$(printf '%s' "$cwd" | jq -Rs .)" "$(printf '%s' "$GITRUN \"$R/scripts/plan/plan.sh\" status" | jq -Rs .)" \
+  | CLAUDE_PROJECT_DIR="$cwd" bash "$ALLOW" | jq -r '.hookSpecificOutput.permissionDecision')"
+printf '{"allowScripts": false}\n' > "$P/.tdd-sdlc.json"
+check "a project file set to false says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+printf 'allowScripts: true\n' > "$P/.tdd-sdlc.json"
+check "a malformed project file says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+rm "$P/.tdd-sdlc.json"
 for c in "bash $R/scripts/plan/plan.sh validate x; rm -rf docs" \
          "bash $R/scripts/plan/plan.sh validate x && git push" \
          "bash $R/scripts/plan/plan.sh validate \$(whoami)" \

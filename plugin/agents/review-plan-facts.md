@@ -27,10 +27,10 @@ performance tool.
 the fact sheet for their classes only. Read the plan log's **Review Findings** and report nothing a finding there
 already settled, as [`review-plan.md`](review-plan.md) **5. Re-Reviews** says.
 
-**The plan has passed `plan.sh validate`.** Its checks are `scripts/plan/README.md` **What `validate` checks**
-(under the plugin root — `${CLAUDE_PLUGIN_ROOT}` installed, `.claude/` in a plain checkout). Do not run it, and do
-not re-derive them. Only where the prompt says it was refused, work through that table by hand first and report
-what fails as findings.
+**The plan has passed `plan.sh validate`.** Its checks are `scripts/plan/README.md` **What `validate` checks** (under
+the plugin root — `${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../templates/sub-agents.md), **Your
+host**) installed, `.claude/` in a plain checkout). Do not run it, and do not re-derive them. Only where the prompt says
+it was refused, work through that table by hand first and report what fails as findings.
 
 ## 2. Checklist
 

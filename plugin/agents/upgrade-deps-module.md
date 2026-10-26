@@ -27,9 +27,9 @@ reached.
 
 ## The Mechanics
 
-`upgrade.sh` ships with the skill at `scripts/upgrade/upgrade.sh` — under `${CLAUDE_PLUGIN_ROOT}` when
-installed as a plugin, under `.claude/` in a plain checkout — README beside it, and is how you read and write
-the files:
+`upgrade.sh` ships with the skill at `scripts/upgrade/upgrade.sh` — under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](../templates/sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain
+checkout — README beside it, and is how you read and write the files:
 
 | Need                    | Command                                       |
 |-------------------------|-----------------------------------------------|

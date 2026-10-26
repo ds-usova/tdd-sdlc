@@ -27,8 +27,9 @@ reached.
 
 ## The Mechanics
 
-`rework.sh` ships with the skill at `scripts/rework/rework.sh` — under `${CLAUDE_PLUGIN_ROOT}` when installed
-as a plugin, under `.claude/` in a plain checkout — README beside it, and is how you read and write the file:
+`rework.sh` ships with the skill at `scripts/rework/rework.sh` — under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](../templates/sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain
+checkout — README beside it, and is how you read and write the file:
 
 | Need                      | Command                                                                 |
 |---------------------------|-------------------------------------------------------------------------|

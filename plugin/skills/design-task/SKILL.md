@@ -298,10 +298,11 @@ One line per `DN` in the spec, same number: what the user chose over, why, and t
 ```
 
 `design.sh validate` checks the spec, linked artifacts and log — see
-[`scripts/design/README.md`](../../scripts/design/README.md)
-for the list. `design.sh settled` answers the separate question — whether anything is still open. The script
-ships with these instructions at `scripts/design/design.sh` — under `${CLAUDE_PLUGIN_ROOT}` when installed as a
-plugin, under `.claude/` in a plain checkout. Address a task by its directory or any Markdown file inside it.
+[`scripts/design/README.md`](../../scripts/design/README.md) for the list. `design.sh settled` answers the separate
+question — whether anything is still open. The script ships with these instructions at `scripts/design/design.sh` —
+under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../../templates/sub-agents.md), **Your host**) when
+installed as a plugin, under `.claude/` in a plain checkout. Address a task by its directory or any Markdown file inside
+it.
 
 Run `validate` before invoking the grill, and both it and `settled` again before handing over. Refused or absent
 on the first call, tell the user once as [`scripts/README.md`](../../scripts/README.md) says and answer each

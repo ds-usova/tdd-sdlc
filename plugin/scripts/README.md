@@ -38,8 +38,12 @@ renamed in every file of the directory and the line added - or archived as it st
 ## When one cannot run
 
 Each skill's `allowed-tools` frontmatter grants its own script to the skill session; a sub-agent gets no such
-grant and prompts on the first call. With the plugin's `allowScripts` option on, `hooks/allow-plugin-scripts.sh`
-allows these scripts called as a single command from inside the project, with arguments that stay inside it. It
+grant and prompts on the first call. Copilot CLI ignores `allowed-tools`, so there every call prompts. With the
+plugin's `allowScripts` option on, `hooks/allow-plugin-scripts.sh` allows these scripts called as a single command
+from inside the project, with arguments that stay inside it. Copilot has no plugin options: a `.tdd-sdlc.json` at the
+project root holding `{"allowScripts": true}` turns the hook on for both hosts. Committed, it holds for everyone
+who clones the repository; ignored by git, for you alone. The hook takes the script run through `bash` or
+through the `git -c alias.run-script='!bash' run-script` form the Copilot host file gives for Windows. It
 never allows `design.sh approve`, `cost.sh refresh-pricing` or a finding closed as `wontfix`. Whatever it declines
 prompts, unless whoever installs the plugin adds the rule to their own permission settings. Each README's
 **Portability** section gives it. A call can fail to run for two reasons. Its output
