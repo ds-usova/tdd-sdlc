@@ -12,6 +12,7 @@
 # An S record whose status is not `ok` carries empty fields between session and status.
 # -v skipped=N is the count of lines recorded before the hook wrote the newer fields.
 # -v rates="..." is the sentence naming where the rates came from.
+# -v host_priced=1 when every row's dollars are the ones Copilot CLI priced its calls at, 2 when some are.
 
 function days(y, m, d,   era, yoe, doy, doe) {
     if (m <= 2) y = y - 1
@@ -341,11 +342,19 @@ function cost_table(total,   i, k, u, st) {
             fusd(row_usd(tuo[k], tpr[k]), st), fsec(tact[k]), commas(tmod[k])
     }
     print ""
-    print "- `$`: what the run would cost at API rates. On a subscription plan it is not a bill."
-    print "- `read $`: cache reads at the read multiplier (a tenth of the input rate, or less on some models),"
-    print "  plus input at the input rate."
-    print "- `write $`: cache writes at 1.25× the input rate for the 5-minute TTL and 2× for the 1-hour one."
-    print "- `out $`: output at the output rate."
+    if (host_priced == 1) {
+        print "- `$`: what Copilot CLI priced the calls at. It is not the bill: Copilot charges premium requests."
+        print "- `read $`, `write $`, `out $`: input and cache reads, cache writes, and output, at Copilot's"
+        print "  per-token prices."
+    } else {
+        print "- `$`: what the run would cost at API rates. On a subscription plan it is not a bill."
+        print "- `read $`: cache reads at the read multiplier (a tenth of the input rate, or less on some models),"
+        print "  plus input at the input rate."
+        print "- `write $`: cache writes at 1.25× the input rate for the 5-minute TTL and 2× for the 1-hour one."
+        print "- `out $`: output at the output rate."
+        if (host_priced == 2)
+            print "- A row run on Copilot CLI carries the price Copilot recorded for its calls, not API rates."
+    }
     print "- `%`: the share of the task's total."
     print "- `—`: a row priced nowhere. `*`: a sum that leaves out an unpriced agent."
 }

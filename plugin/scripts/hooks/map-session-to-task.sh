@@ -24,6 +24,8 @@ session_id="${session_id:-}"; transcript="${transcript:-}"; cwd="${cwd:-}"; comm
 # cost.sh - with any leading path, quoted or not, after `bash`, `sh` or an env assignment or none. A
 # file merely named in an argument does not count. Backslashes are read as slashes.
 command_text="$(printf '%s' "$command_text" | tr '\134' '/')"
+# The Copilot host file runs a script through git on Windows; that prefix counts as `bash`.
+command_text="${command_text//"git -c alias.run-script='!bash' run-script "/bash }"
 word='(^|[;&|])[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|bash|sh)[[:space:]]+)*[""'"'"']?'
 script='("[^"]*/|"'"'"'[^"'"'"']*/|[^[:space:]""'"'"']*/)?(plan|fix|rework|upgrade|design|cost)\.sh[""'"'"']?([[:space:]]|$)'
 printf '%s' "$command_text" | grep -Eq "$word$script" || exit 0
@@ -35,6 +37,10 @@ task="$(printf '%s' "$command_text" \
     | head -1 | sed -E 's|^.*(docs/)|\1|')"
 [ -n "$task" ] || exit 0
 
+# Copilot CLI names no transcript. Its session's events.jsonl stands in, where Copilot keeps it.
+if [ -z "$transcript" ] && [ -n "${COPILOT_CLI:-}" ]; then
+    transcript="${COPILOT_HOME:-$HOME/.copilot}/session-state/$session_id/events.jsonl"
+fi
 # Windows hands paths over with backslashes; every path below is used as a POSIX one.
 transcript="$(printf '%s' "$transcript" | tr '\134' '/')"
 cwd="$(printf '%s' "$cwd" | tr '\134' '/')"

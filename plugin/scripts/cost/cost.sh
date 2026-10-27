@@ -351,11 +351,21 @@ agent_records() {
         [ -n "$line" ] || continue
         f="$(printf '%s' "$line" | jq -r '
             [(.model // ""), (.tokens.input // 0), (.tokens.output // 0),
-             (.tokens.cache_create_5m // 0), (.tokens.cache_create_1h // 0), (.tokens.cache_read // 0)]
+             (.tokens.cache_create_5m // 0), (.tokens.cache_create_1h // 0), (.tokens.cache_read // 0),
+             (if .usd == null then "" else "host" end)]
             | @tsv' | tr -d '\r')"
-        priced="$(price_fields "$(printf '%s' "$f" | cut -f1)" "$(printf '%s' "$f" | cut -f2)" \
-            "$(printf '%s' "$f" | cut -f3)" "$(printf '%s' "$f" | cut -f4)" \
-            "$(printf '%s' "$f" | cut -f5)" "$(printf '%s' "$f" | cut -f6)")"
+        # Dollars the host recorded are taken as they are; only the rest are priced at the rates.
+        if [ -n "$(printf '%s' "$f" | cut -f7)" ]; then
+            priced="$(printf '%s' "$line" | jq -r '[.usd.read, .usd.write, .usd.out, (.window // "")] | @tsv' \
+                | tr -d '\r')"
+        else
+            priced="$(price_fields "$(printf '%s' "$f" | cut -f1)" "$(printf '%s' "$f" | cut -f2)" \
+                "$(printf '%s' "$f" | cut -f3)" "$(printf '%s' "$f" | cut -f4)" \
+                "$(printf '%s' "$f" | cut -f5)" "$(printf '%s' "$f" | cut -f6)")"
+            # A window the rates lack is taken from the line, as Copilot CLI recorded it.
+            priced="$(printf '%s' "$priced" | awk -F '\t' -v OFS='\t' -v w="$(printf '%s' "$line" \
+                | jq -r '.window // empty' | tr -d '\r')" '$4 == "" { $4 = w } { print }')"
+        fi
         printf '%s' "$line" | jq -r --arg priced "$priced" '
             ["A", .id, (.parent // ""), (.started // ""), (.ended // ""), (.session // ""),
              (.agent // ""), (.model // ""),
@@ -403,19 +413,44 @@ session_window() {
 
 # The session's transcript cut by transcript-slim.jq, as a path. The transcript is read once per run,
 # line by line; every later reader takes the cut copy.
+# A Copilot CLI events.jsonl is cut to the session's own model calls, each written as an assistant line
+# with the usage fields the readers below take. Beside the message go the call's dollars, as Copilot priced
+# them in nano-AIU, and its context window.
 slim_transcript() {
     local s="$1" transcript="$2" slim="$work_dir/$1.jsonl" size
     if [ ! -f "$slim" ]; then
         size="$(wc -c < "$transcript" | tr -d ' \r')"
         echo "reading session ${s:0:8}: $((size / 1048576)) MB" >&2
-        jq -cR -f "$transcript_slim" "$transcript" 2>/dev/null | tr -d '\r' > "$slim"
+        if is_copilot_log "$transcript"; then
+            jq -cR '
+                def usd($u; $types): [$u.copilotUsage.tokenDetails[]? | select(.tokenType | IN($types[]))
+                    | .tokenCount * .costPerBatch / .batchSize] | add // 0 | . / 1e11;
+                fromjson? | select(.type == "session.usage_record" and .agentId == null)
+                | .data.usage as $u
+                | (if ($u.cacheTtlSeconds // 300) >= 3600 then "ephemeral_1h_input_tokens"
+                   else "ephemeral_5m_input_tokens" end) as $ttl
+                | {type: "assistant", timestamp, window: $u.maxPromptTokens,
+                   usd: (if $u.copilotUsage.tokenDetails == null then null
+                         else {read: usd($u; ["input", "cache_read"]), write: usd($u; ["cache_write"]),
+                               out: usd($u; ["output"])} end),
+                   message: {id, model: $u.model, usage: {
+                     input_tokens: ([($u.inputTokens // 0) - ($u.cacheReadTokens // 0)
+                                     - ($u.cacheWriteTokens // 0), 0] | max),
+                     output_tokens: ($u.outputTokens // 0),
+                     cache_read_input_tokens: ($u.cacheReadTokens // 0),
+                     cache_creation: {($ttl): ($u.cacheWriteTokens // 0)}}}}' \
+                "$transcript" 2>/dev/null | tr -d '\r' > "$slim"
+        else
+            jq -cR -f "$transcript_slim" "$transcript" 2>/dev/null | tr -d '\r' > "$slim"
+        fi
     fi
     printf '%s\n' "$slim"
 }
 
 # The skill's own turns: the session transcript's assistant messages inside the window, grouped by
 # `message.id` as the hook groups them, one TSV line per model the session answered with:
-# model, input, output, cache_create_5m, cache_create_1h, cache_read, turns, peak_ctx.
+# model, input, output, cache_create_5m, cache_create_1h, cache_read, turns, peak_ctx, then the dollars read,
+# written and output and the window, as Copilot CLI recorded them (all four empty off Copilot).
 session_tokens() {
     local transcript="$1" from="$2" to="$3"
     jq -Rr -n --arg from "$from" --arg to "$to" '
@@ -436,21 +471,42 @@ session_tokens() {
            (map(.message.usage.output_tokens // 0) | add // 0),
            (map(cc5m) | add // 0), (map(cc1h) | add // 0),
            (map(.message.usage.cache_read_input_tokens // 0) | add // 0),
-           length, (map(ctx) | max // 0)]
+           length, (map(ctx) | max // 0),
+           (if all(.[]; .usd != null) then (map(.usd.read) | add), (map(.usd.write) | add),
+               (map(.usd.out) | add) else "", "", "" end),
+           (map(.window // empty) | last // "")]
         | @tsv' < "$transcript" | tr -d '\r'
+}
+
+is_copilot_log() {
+    head -1 "$1" 2>/dev/null | grep -q '"producer":"copilot-agent"'
+}
+
+# True when an agent line or a session's own calls carry the dollars Copilot CLI priced them at.
+any_host_priced() {
+    local s w
+    [ "$(current_lines | jq -s 'any(.usd != null)')" = "true" ] && return 0
+    while IFS= read -r s; do
+        [ -n "$s" ] || continue
+        w="$(session_window "$s")"
+        [ -n "$w" ] && is_copilot_log "$(printf '%s' "$w" | cut -f1)" && return 0
+    done < <(sessions_of)
+    return 1
 }
 
 # Every model id the report needs a rate for: the agent lines' and the sessions' own.
 needed_models() {
     local s w
     {
-        current_lines | jq -r '.model // empty' | tr -d '\r'
+        current_lines | jq -r 'select(.usd == null) | .model // empty' | tr -d '\r'
         while IFS= read -r s; do
             [ -n "$s" ] || continue
             w="$(session_window "$s")"
             [ -n "$w" ] || continue
+            # A model whose calls Copilot priced needs no rate.
             session_tokens "$(slim_transcript "$s" "$(printf '%s' "$w" | cut -f1)")" \
-                "$(printf '%s' "$w" | cut -f2)" "$(printf '%s' "$w" | cut -f3)" | cut -f1
+                "$(printf '%s' "$w" | cut -f2)" "$(printf '%s' "$w" | cut -f3)" \
+                | awk -F '\t' '$9 == "" { print $1 }'
         done < <(sessions_of)
     } | grep -v '^$' | sort -u | tr '\n' ' '
 }
@@ -482,7 +538,13 @@ session_records() {
             if [ -n "$model" ] && ! printf '%s' ",$models," | grep -q ",$model,"; then
                 models="${models:+$models,}$model"
             fi
-            priced="$(price_fields "$model" "$i" "$o" "$c5" "$c1" "$r")"
+            # Dollars the host recorded are taken as they are; only the rest are priced at the rates.
+            if [ -n "$(printf '%s' "$line" | cut -f9)" ]; then
+                priced="$(printf '%s' "$line" | cut -f9-12)"
+            else
+                priced="$(price_fields "$model" "$i" "$o" "$c5" "$c1" "$r" \
+                    | awk -F '\t' -v OFS='\t' -v w="$(printf '%s' "$line" | cut -f12)" '$4 == "" { $4 = w } { print }')"
+            fi
             if [ -z "$(printf '%s' "$priced" | cut -f1)" ]; then
                 if ! printf '%s' ",$unpriced," | grep -q ",$model,"; then
                     unpriced="${unpriced:+$unpriced,}$model"
@@ -514,9 +576,13 @@ agent_activity_records() {
             [(.model // ""), (.tokens.input // 0), (.tokens.output // 0),
              (.tokens.cache_create_5m // 0), (.tokens.cache_create_1h // 0), (.tokens.cache_read // 0)]
             | @tsv' | tr -d '\r')"
-        priced="$(price_fields "$(printf '%s' "$f" | cut -f1)" "$(printf '%s' "$f" | cut -f2)" \
-            "$(printf '%s' "$f" | cut -f3)" "$(printf '%s' "$f" | cut -f4)" \
-            "$(printf '%s' "$f" | cut -f5)" "$(printf '%s' "$f" | cut -f6)")"
+        if [ "$(printf '%s' "$line" | jq -r '.usd != null')" = "true" ]; then
+            priced="$(printf '%s' "$line" | jq -r '[.usd.read, .usd.write, .usd.out] | @tsv' | tr -d '\r')"
+        else
+            priced="$(price_fields "$(printf '%s' "$f" | cut -f1)" "$(printf '%s' "$f" | cut -f2)" \
+                "$(printf '%s' "$f" | cut -f3)" "$(printf '%s' "$f" | cut -f4)" \
+                "$(printf '%s' "$f" | cut -f5)" "$(printf '%s' "$f" | cut -f6)")"
+        fi
         if [ -n "$(printf '%s' "$priced" | cut -f1)" ]; then
             cost="$(printf '%s' "$priced" | awk -F '\t' '{printf "%.6f", $1 + $2 + $3}')"
         else
@@ -698,7 +764,20 @@ case "$command" in
         mkdir -p "$work_dir" || die "could not create $work_dir" 1
         trap 'rm -rf "$work_dir"' EXIT
 
-        ensure_pricing "$(needed_models)"
+        # host_priced: 0 every row at the rates, 1 every row as Copilot CLI priced it, 2 both.
+        needed="$(needed_models)"
+        host_priced=0
+        if any_host_priced; then host_priced=2; fi
+        if [ "$host_priced" -eq 2 ] && [ -z "${needed// /}" ] \
+            && [ "$(current_lines | jq -s 'all(.usd != null)')" = "true" ]; then
+            host_priced=1
+            rates_line="Rates: as Copilot CLI priced each call."
+            prices_tsv="${TMPDIR:-/tmp}/cost-prices.$$"
+            : > "$prices_tsv"
+        else
+            ensure_pricing "$needed"
+            [ "$host_priced" -eq 0 ] || rates_line="$rates_line Copilot CLI rows: as Copilot priced each call."
+        fi
         records="${TMPDIR:-/tmp}/cost-records.$$"
         { agent_records; session_records; } > "$records" \
             || { rm -f "$records" "$prices_tsv"; die "could not read $jsonl" 1; }
@@ -710,7 +789,7 @@ case "$command" in
 
         rewrite_file "$review_dir/cost.md" \
             awk -v task="$task_name" -v now="$now" -v skipped="${skipped:-0}" \
-                -v rates="$rates_line" -f "$renderer" "$records"
+                -v rates="$rates_line" -v host_priced="$host_priced" -f "$renderer" "$records"
         echo "${review_dir#"$repo_root_abs/"}/cost.md"
         activity_rows="${TMPDIR:-/tmp}/cost-activity.$$"
         activity_deadline=$((SECONDS + activity_limit))

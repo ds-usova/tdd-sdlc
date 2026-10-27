@@ -123,9 +123,9 @@ One call takes as many questions as the host allows ([`templates/sub-agents.md`]
 TBD has been asked exactly once. "One batch" means before hand-over, not one tool call. Selecting a few "most
 consequential" TBDs and leaving the rest in the files is a defect.
 
-Where your host file has a **Plugin settings** section and `.tdd-sdlc.json` sets no `allowScripts`, add one question
-to the round: run the plugin's scripts without a prompt — yes for everyone (the file committed), yes for this user
-(the file listed in `.gitignore`), or no. Write `true` or `false` to the file.
+Where your host file has a **Plugin settings** section and the settings file it names sets no `allowScripts`, add
+one question to the round: run the plugin's scripts without a prompt, yes or no. Set `allowScripts` to `true` or
+`false` in that file. Create the file if there is none. Otherwise set the one key and keep the rest.
 
 Write the answers into the files.
 

@@ -95,6 +95,12 @@ renders `—` in every priced cell. A mixed row shows the priced sum and ends wi
 `* excludes 1 unpriced agent (claude-x)`. Token-free synthetic messages do not create a model or turn. Nothing
 is guessed, and no rate is borrowed from a similar model. The volume table is complete regardless.
 
+**On Copilot CLI** Copilot prices every model call itself, and the hooks keep its figure: an agent line carries
+`usd` (`read`, `write`, `out`) and `window`, and the session's own calls are read the same way. These dollars are
+taken as recorded, never re-priced. When every row carries them, no rates are fetched. A task with rows of
+both kinds prices the rest at the rates, and its legend says which rows Copilot priced. These dollars are not
+the bill either: Copilot charges premium requests, one per prompt the user sends, at the model's multiplier.
+
 ### Where the rates come from
 
 Two tables the transcript does not carry: dollars per million tokens per model, and the context window per
@@ -224,6 +230,12 @@ All three hooks are silent without `jq`, like the other hooks.
 | `offset`   | the machine's UTC offset when the hook fired, as `date +%z` prints it       | the hook               |
 | `plan`     | the plan path the agent was spawned with, where its prompt names one        | the transcript         |
 | `assignment` | workflow, work file, item IDs, basis, a relaunch's reason, prompt sizes  | the launch prompt      |
+| `usd`      | Copilot only: `read`, `write`, `out` dollars; absent if a call is unpriced  | Copilot's prices       |
+| `window`   | Copilot only: the model's prompt limit                                      | `maxPromptTokens`      |
+
+On Copilot CLI the transcript is the session's `events.jsonl`, read for the events carrying the agent's id.
+`parent` comes from the hook's `parent_agent_id`, absent when it is the session's. `idle` and `activity` are
+empty there.
 
 The transcript holds one line per content block, and every line of one message repeats the whole message's
 usage. The hook groups the assistant lines by `message.id`, keeps the last line of each group, and sums those.
@@ -280,6 +292,7 @@ there too.
 - Tool results, full prompts, model text and thinking in `activity.html`. An assignment keeps a 1,000-character
   prompt preview.
 - Anything from a session with no framework script call.
+- On Copilot CLI: the activity timeline's events and idle windows. Lanes show the agent's span only.
 
 ## What the host provides
 
@@ -309,6 +322,20 @@ detail.
 5. **`session_id` is the top session's** for a grandchild, and so is its transcript's directory:
    `<projects>/<session>/subagents/agent-<id>.jsonl`.
 6. **One agent stops several times.** A parent stops once while waiting on its child and once at the end.
+
+On Copilot CLI, checked against version 1.0.103 on 2026-10-27:
+
+1. **`SubagentStop` stdin** carries `session_id`, `agent_id`, `agent_type`, `parent_agent_id` (the session's id for
+   its own child), `cwd`, and `transcript_path`: the session's `events.jsonl`, whose first line has
+   `"producer": "copilot-agent"`. No `agent_transcript_path`.
+2. **`events.jsonl`** holds every agent's events; an agent's carry its `agentId`, the session's carry none. Each
+   model call is one `session.usage_record` whose `data.usage` has `model`, `inputTokens` (cache read and write
+   included), `outputTokens` (reasoning included), `cacheReadTokens`, `cacheWriteTokens`, `cacheTtlSeconds`,
+   `maxPromptTokens`, and `copilotUsage.tokenDetails`: per token type, `tokenCount` and `costPerBatch` nano-AIU
+   per `batchSize` tokens. 10^11 nano-AIU is a dollar; Haiku 4.5 comes out at its API rates. `cost` is the
+   model's premium multiplier, not a charge. An agent's prompt is its first `user.message`'s `data.content`.
+3. **The `PreToolUse` stdin names no transcript.** The mapping hook takes
+   `${COPILOT_HOME:-~/.copilot}/session-state/<session>/events.jsonl` when `COPILOT_CLI` is set.
 
 *Diagram sources: [`diagrams/cost-flow.puml`](diagrams/cost-flow.puml),
 [`diagrams/cost-attribution.puml`](diagrams/cost-attribution.puml). Re-render with `diagrams/render.sh`.*

@@ -206,30 +206,92 @@ check "no project dir says nothing" "" "$(allow_hook true "bash $R/scripts/plan/
 check "no jq says nothing" "" "$(printf '{"tool_input":{"command":"bash %s/scripts/plan/plan.sh validate x"}}' "$R" \
   | CLAUDE_PLUGIN_OPTION_ALLOWSCRIPTS=true PATH=/nonexistent "$BASH" "$ALLOW" 2>&1)"
 
-# The project file turns it on where the host has no plugin options
+# The user's own file turns it on where the host has no plugin options; a project file does nothing
 GITRUN="git -c alias.run-script='!bash' run-script"
-printf '{"allowScripts": true}\n' > "$P/.tdd-sdlc.json"
-check "the project file allows with the option unset" allow \
+export COPILOT_HOME="$WORK/copilot-home"
+mkdir -p "$COPILOT_HOME"
+printf '{"allowScripts": true}\n' > "$COPILOT_HOME/tdd-sdlc.json"
+check "on Claude Code the user's file alone allows nothing" "" \
   "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
-check "the project file allows the Copilot git form" allow \
+export COPILOT_CLI=1
+check "on Copilot the user's file allows" allow \
+  "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+check "an option set to false beats the user's file" "" \
+  "$(allow_hook false "bash $R/scripts/plan/plan.sh validate x")"
+check "the user's file allows the Copilot git form" allow \
   "$(allow_hook '' "$GITRUN \"$R/scripts/plan/plan.sh\" validate docs/4-widget/mod/plan.md")"
+if command -v cygpath >/dev/null 2>&1; then
+  check "the git form with the project and the cwd spelled differently is allowed" allow \
+    "$(allow_hook '' "$GITRUN \"$R/scripts/plan/plan.sh\" validate x" "$P/docs" "$(cygpath -m "$P")")"
+fi
 check "the git form still refuses a human gate" "" \
   "$(allow_hook '' "$GITRUN \"$R/scripts/design/design.sh\" approve x docs/4-widget")"
 check "another git alias is left to the user" "" \
   "$(allow_hook '' "git -c alias.x='!bash' x \"$R/scripts/plan/plan.sh\" validate x")"
 check "a second -c is left to the user" "" \
   "$(allow_hook '' "git -c core.pager=evil -c alias.run-script='!bash' run-script \"$R/scripts/plan/plan.sh\" x")"
+check "the git form still refuses a pricing refresh" "" \
+  "$(allow_hook '' "$GITRUN \"$R/scripts/cost/cost.sh\" refresh-pricing")"
+# Git runs the alias from the repository's top level: a project below it is left to the user
+mkdir -p "$P/docs/sub"
+check "the git form from a project inside a larger repository is left to the user" "" \
+  "$(allow_hook '' "$GITRUN \"$R/scripts/plan/plan.sh\" validate x" "$P/docs/sub" "$P/docs/sub")"
+check "the bash form there is allowed" allow \
+  "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x" "$P/docs/sub" "$P/docs/sub")"
+rm -r "$P/docs/sub"
+# PowerShell strips typographic quotes, splits at Unicode spaces, and reads @ and # itself
+for q in $'\xe2\x80\x98' $'\xe2\x80\x99' $'\xe2\x80\x9a' $'\xe2\x80\x9b' \
+         $'\xe2\x80\x9c' $'\xe2\x80\x9d' $'\xe2\x80\x9e'; do
+  check "a typographic quote is left to the user: ${q}approve${q}" "" \
+    "$(allow_hook '' "$GITRUN \"$R/scripts/design/design.sh\" ${q}approve${q} x docs/4-widget")"
+done
+for s in $'\xc2\xa0' $'\xc2\x85' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x83' $'\xe2\x80\x8a' \
+         $'\xe2\x80\xa8' $'\xe2\x80\xa9' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80'; do
+  check "a Unicode space is left to the user: $(printf '%s' "$s" | od -An -tx1 | tr -d ' ')" "" \
+    "$(allow_hook '' "$GITRUN \"$R/scripts/design/design.sh\" ${s}approve x docs/4-widget")"
+done
+check "a Unicode space in the script path is left to the user" "" \
+  "$(allow_hook '' "bash \"$R/scripts"$'\xc2\xa0'"/plan/plan.sh\" validate x")"
+check "a .. in the script path is left to the user" "" \
+  "$(allow_hook '' "bash $R/scripts/hooks/../plan/plan.sh validate x")"
+for c in "$GITRUN \"$R/scripts/plan/plan.sh\" validate @PWD" \
+         "$GITRUN \"$R/scripts/plan/plan.sh\" validate x #y" \
+         "bash $R/scripts/plan/plan.sh validate x!y" \
+         "bash $R/scripts/plan/plan.sh validate %TEMP%"; do
+  check "a word outside the plain set is left to the user: $c" "" "$(allow_hook '' "$c")"
+done
+check "text outside ASCII in a quoted argument is allowed" allow "$(allow_hook '' \
+  "bash $R/scripts/findings/findings.sh add-bug docs/4-widget --summary \"падает при входе\"")"
+# Windows PowerShell splits an unquoted word at a comma
+for c in "bash $R/scripts/design/design.sh ,approve x" \
+         "$GITRUN \"$R/scripts/cost/cost.sh\" ,refresh-pricing" \
+         "bash $R/scripts/findings/findings.sh close docs/4-widget RX01 --status ,wontfix," \
+         "bash $R/scripts/plan/plan.sh validate x,/etc/passwd"; do
+  check "an unquoted comma is left to the user: $c" "" "$(allow_hook '' "$c")"
+done
+check "a comma inside quotes is allowed" allow "$(allow_hook '' \
+  "bash $R/scripts/findings/findings.sh add-bug docs/4-widget --summary \"slow, then fails\"")"
+if command -v cygpath >/dev/null 2>&1; then
+  lower() { cygpath "$1" "$2" | tr 'A-Z' 'a-z'; }
+  check "a cwd and a script path in another case are allowed" allow \
+    "$(allow_hook '' "bash \"$(lower -m "$R")/scripts/plan/plan.sh\" validate x" "$(lower -w "$P/docs")")"
+fi
 # Copilot's own payload: the shell tool reported as Bash, its extra fields, a Windows cwd
 cwd="$P"; command -v cygpath >/dev/null 2>&1 && cwd="$(cygpath -w "$P")"
 check "Copilot's payload is allowed" allow "$(printf '{"hook_event_name":"PreToolUse","cwd":%s,"tool_name":"Bash",
   "tool_input":{"command":%s,"description":"Run plan","mode":"sync","initial_wait":600}}' \
   "$(printf '%s' "$cwd" | jq -Rs .)" "$(printf '%s' "$GITRUN \"$R/scripts/plan/plan.sh\" status" | jq -Rs .)" \
   | CLAUDE_PROJECT_DIR="$cwd" bash "$ALLOW" | jq -r '.hookSpecificOutput.permissionDecision')"
-printf '{"allowScripts": false}\n' > "$P/.tdd-sdlc.json"
-check "a project file set to false says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
-printf 'allowScripts: true\n' > "$P/.tdd-sdlc.json"
-check "a malformed project file says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+printf '{"allowScripts": true}\n' > "$P/.tdd-sdlc.json"
+printf '{"allowScripts": false}\n' > "$COPILOT_HOME/tdd-sdlc.json"
+check "a user's file set to false says nothing, whatever the project holds" "" \
+  "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
 rm "$P/.tdd-sdlc.json"
+printf 'allowScripts: true\n' > "$COPILOT_HOME/tdd-sdlc.json"
+check "a malformed user's file says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+rm -r "$COPILOT_HOME"
+check "no user's file says nothing" "" "$(allow_hook '' "bash $R/scripts/plan/plan.sh validate x")"
+unset COPILOT_CLI COPILOT_HOME
 for c in "bash $R/scripts/plan/plan.sh validate x; rm -rf docs" \
          "bash $R/scripts/plan/plan.sh validate x && git push" \
          "bash $R/scripts/plan/plan.sh validate \$(whoami)" \

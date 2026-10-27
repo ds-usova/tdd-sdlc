@@ -57,13 +57,15 @@ for c in 'bash "C:/x y/scripts/plan/plan.sh" status docs/7-add-widget' \
          'FOO=1 bash /p/plan.sh status docs/7-add-widget' \
          'FOO=1 /p/plan.sh status docs/7-add-widget' \
          'echo x | plan.sh status docs/7-add-widget' \
-         'cd /r && bash /p/plan.sh status docs/7-add-widget'; do
+         'cd /r && bash /p/plan.sh status docs/7-add-widget' \
+         "git -c alias.run-script='!bash' run-script \"C:/x y/scripts/plan/plan.sh\" status docs/7-add-widget"; do
   map "$c"; check "maps: ${c//$'\n'/ }" mapped "$(mapped)"
 done
 map 'bash C:\plug\scripts\plan\plan.sh task docs\7-add-widget'
 check "a backslash path maps" mapped "$(mapped)"
 check "a backslash path is stored with slashes" docs/7-add-widget "$(sed -n 1p "$SESS")"
 for c in 'vim docs/7-add-widget/plan.sh' 'cat docs/7-add-widget/cost.sh' \
+         'git show HEAD:docs/7-add-widget/plan.sh' \
          'plan.sh status docs/implemented/3-old/plan.md'; do
   map "$c"; check "does not map: $c" none "$(mapped)"
 done
@@ -135,6 +137,13 @@ agent np
 rec sess-1 np red-unit
 check "a prompt naming a task the tree does not hold records nothing" "$n0" "$(lines)"
 check "and creates no directory" "7-add-widget" "$(ls docs | tr '\n' ' ' | sed 's/ $//')"
+
+# No agent_transcript_path, and a transcript_path that is not a Copilot CLI events log
+n0=$(lines)
+agent ex
+printf '{"hook_event_name":"SubagentStop","session_id":"sess-1","agent_id":"ex","agent_type":"tdd-sdlc:red-unit",
+  "transcript_path":"%s","cwd":"%s","stop_reason":"end_turn"}' "$SUB/agent-ex.jsonl" "$CWD" | bash "$REC"
+check "a stop with no agent transcript and no Copilot log records nothing" "$n0" "$(lines)"
 
 mkdir -p docs/3-old-task
 n0=$(lines)
@@ -294,5 +303,86 @@ check "a second run the same day does not fetch again" "$stamp1" "$stamp2"
 check "and asks for no page the second time" "$calls1" "$(sed 's@.*/@@' "$COST_FAKE_CALLS" | tr '\n' ' ')"
 check "and prints the same rates line" "$one" "$two"
 check_match "an unknown model is recorded as missing" '"missing"' "$(jq -c '.models["claude-x"]' "$cache")"
+
+# --- Copilot CLI: the session's events.jsonl holds every agent's model calls, each priced by Copilot
+CLOG="$FX/copilot/session-state/sess-c/events.jsonl"
+CJ=docs/8-copilot/review/cost.jsonl
+CSESS=.git/tdd-sdlc/sessions/sess-c
+mkdir -p docs/8-copilot
+printf '{"session_id":"sess-c","cwd":"%s","tool_input":{"command":"bash /p/plan.sh status docs/8-copilot"}}' "$CWD" \
+  | COPILOT_CLI=1 COPILOT_HOME="$FX/copilot" bash "$MAP"
+check "on Copilot the mapping names the session's events log" "$CLOG" "$(sed -n 2p "$CSESS")"
+printf '%s\n%s\n%s\n%s\n%s\n' docs/8-copilot "$CLOG" 2026-09-08T15:00:00Z 2026-09-08T15:02:00Z +0200 > "$CSESS"
+
+printf '{"hook_event_name":"SubagentStop","session_id":"sess-c","agent_id":"cp1","agent_type":"tdd-sdlc:red-unit",
+  "parent_agent_id":"sess-c","transcript_path":"%s","cwd":"%s"}' "$CLOG" "$CWD" | bash "$REC"
+check "Copilot's stop records one line" 1 "$(wc -l < "$CJ" | tr -d ' ')"
+check "its tokens are the agent's usage records, cache taken out of input" \
+  '{"input":200,"output":300,"cache_read":4900,"cache_create_5m":5900,"cache_create_1h":0}' "$(jq -c .tokens "$CJ")"
+check "its turns, peak context and model" '2 6000 claude-haiku-4.5' \
+  "$(jq -r '"\(.turns) \(.peak_ctx) \(.model)"' "$CJ")"
+check "its dollars are Copilot's nano-AIU, in millionths: read, write, out" '690 7375 1500' \
+  "$(jq -r '[.usd.read, .usd.write, .usd.out] | map(. * 1e6 | round) | join(" ")' "$CJ")"
+check "its window is Copilot's prompt limit" 128000 "$(jq -r .window "$CJ")"
+check "its span is the agent's own events" '2026-09-08T15:00:10.000Z 2026-09-08T15:01:12.000Z 62' \
+  "$(jq -r '"\(.started) \(.ended) \(.seconds)"' "$CJ")"
+check "a child of the session has no parent" null "$(jq -r .parent "$CJ")"
+check "the plan and the assignment come from its prompt" 'docs/8-copilot/plan.md implement-plan RU01' \
+  "$(jq -r '"\(.plan) \(.assignment.workflow) \(.assignment.items | join(","))"' "$CJ")"
+
+rm -rf "$XDG_CACHE_HOME"; : > "$COST_FAKE_CALLS"
+out="$(PATH="$fake:$PATH" bash "$COST" report docs/8-copilot 2>&1)"
+check "a Copilot report fetches no rates" 0 "$(calls_n)"
+check "and names Copilot's prices" 'Rates: as Copilot CLI priced each call.' "$(printf '%s' "$out" | tail -1)"
+md="$(cat docs/8-copilot/review/cost.md)"
+check_match "the session row is priced from its own calls" \
+  '^\| session \(own turns\) \| 1 \| \$0\.06 \| 86% \| \$0\.00 \| \$0\.05 \| \$0\.00 \| 2m \| gpt-6-luna \|' "$md"
+check_match "the agent row from the agent's" \
+  '^\| red-unit \| 1 \| \$0\.01 \| 14% \| \$0\.00 \| \$0\.01 \| \$0\.00 \| 1m \| claude-haiku-4\.5 \|' "$md"
+check_match "the session's volume is its own calls, against Copilot's window" \
+  '^\| session \(own turns\) \| 2 \| 110 \| 100 \| 21k \| 20k \| 21k \| 8% \|' "$md"
+check_match "and the agent's" '^\| red-unit \| 2 \| 200 \| 300 \| 6k \| 5k \| 6k \| 5% \|' "$md"
+check_match "the task total sums both" '^\| \$0\.07 \|' "$md"
+check_no_match "nothing is left unpriced" '^\* excludes' "$md"
+check_match "the legend names Copilot's prices" '^- `\$`: what Copilot CLI priced the calls at' "$md"
+check_no_match "not API rates" 'at API rates' "$md"
+
+# A task priced both ways: one Copilot agent priced by Copilot, one Copilot agent whose calls carry no price,
+# one Claude Code agent
+mkdir -p docs/9-mixed
+MJ=docs/9-mixed/review/cost.jsonl
+crec() {
+  printf '{"session_id":"sess-c","agent_id":"%s","agent_type":"tdd-sdlc:%s","parent_agent_id":"sess-c",
+    "transcript_path":"%s","cwd":"%s"}' "$1" "$2" "$CLOG" "$CWD" | bash "$REC"
+}
+crec cp2 green-unit
+check "a write cached for an hour counts at the 1-hour TTL" '0 2990' \
+  "$(jq -r 'select(.id == "cp2") | "\(.tokens.cache_create_5m) \(.tokens.cache_create_1h)"' "$MJ")"
+crec cp3 stabilize
+check "a call Copilot did not price leaves the line without dollars" 'null 128000' \
+  "$(jq -r 'select(.id == "cp3") | "\(.usd) \(.window)"' "$MJ")"
+check "a call without a TTL counts at the 5-minute TTL" '1990 0' \
+  "$(jq -r 'select(.id == "cp3") | "\(.tokens.cache_create_5m) \(.tokens.cache_create_1h)"' "$MJ")"
+crec cp9 green-unit
+check "an agent with no call in the log records nothing" 2 "$(wc -l < "$MJ" | tr -d ' ')"
+jq -c '.id = "cl1" | .plan = "docs/9-mixed/plan.md" | del(.assignment)' "$FX/records/tiny.jsonl" >> "$MJ"
+out="$(PATH="$fake:$PATH" bash "$COST" report docs/9-mixed 2>&1)"
+md="$(cat docs/9-mixed/review/cost.md)"
+check_match "the rates line names both sources" 'Copilot CLI rows: as Copilot priced each call\.$' \
+  "$(printf '%s' "$out" | tail -1)"
+check_match "the legend says which rows Copilot priced" '^- A row run on Copilot CLI carries the price Copilot' "$md"
+check_match "the Copilot-priced agent keeps its price" '^\| green-unit \| 1 \| \$0\.01 \|' "$md"
+check_match "the Claude Code agent is priced at the rates" '^\| implement-plan-module \| 1 \| \$[0-9]' "$md"
+check_match "the unpriced Copilot call is left out, by name" '^\* excludes 1 unpriced agent \(claude-haiku-4\.5\)' "$md"
+check_match "its context is against the window Copilot recorded" '^\| stabilize \| 1 \| [0-9].* \| 2% \|' "$md"
+
+# A Copilot-priced task beside a line with neither a model nor dollars is not wholly Copilot-priced
+mkdir -p docs/10-nomodel/review
+jq -c '.plan = "docs/10-nomodel/plan.md"' "$CJ" > docs/10-nomodel/review/cost.jsonl
+jq -c '.id = "nm1" | .plan = "docs/10-nomodel/plan.md" | del(.assignment, .model)' "$FX/records/tiny.jsonl" \
+  >> docs/10-nomodel/review/cost.jsonl
+out="$(PATH="$fake:$PATH" bash "$COST" report docs/10-nomodel 2>&1)"
+check_no_match "a line Copilot did not price keeps the rates line" '^Rates: as Copilot CLI priced each call\.$' \
+  "$(printf '%s' "$out" | tail -1)"
 
 finish

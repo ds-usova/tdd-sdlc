@@ -303,11 +303,10 @@ written bare:
 
 `<root>` is the directory the plugin was installed to, written out in full: the path the first permission prompt
 shows. An install under `plugins/cache/` carries the version in that path, so the rule is rewritten after each
-update. With the plugin's `allowScripts` option on in `/config`, or in the project's `.tdd-sdlc.json`, a rule is
-needed only for the calls its hook
-declines, as [the scripts README](../README.md) lists. Allow the quoted spelling as well as the bare one, or an
-agent that quotes an absolute path is refused by a rule that appears to cover it. Drop the `bash ` prefix for a
-rule covering the script invoked directly.
+update. With the plugin's `allowScripts` setting on, a rule is needed only for the calls its hook declines, as
+[the scripts README](../README.md) lists. Allow the quoted spelling as well as the bare one, or an agent that
+quotes an absolute path is refused by a rule that appears to cover it. Drop the `bash ` prefix for a rule
+covering the script invoked directly.
 
 ## Where it stops
 

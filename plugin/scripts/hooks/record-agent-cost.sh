@@ -16,8 +16,11 @@ input="$(cat)"
     read -r session_id
     read -r transcript
     read -r cwd
+    read -r session_log
+    read -r parent_agent
 } < <(printf '%s' "$input" | jq -r '
-    .agent_type // "", .agent_id // "", .session_id // "", .agent_transcript_path // "", .cwd // ""' \
+    .agent_type // "", .agent_id // "", .session_id // "", .agent_transcript_path // "", .cwd // "",
+    .transcript_path // "", .parent_agent_id // ""' \
     | tr -d '\r')
 agent_type="${agent_type:-}"; agent_id="${agent_id:-}"; session_id="${session_id:-}"
 [ -n "$agent_type" ] || exit 0
@@ -28,6 +31,16 @@ agent_type="${agent_type:-}"; agent_id="${agent_id:-}"; session_id="${session_id
 posix() { printf '%s' "$1" | tr '\134' '/'; }
 transcript="$(posix "${transcript:-}")"
 cwd="$(posix "${cwd:-}")"
+session_log="$(posix "${session_log:-}")"
+
+# Copilot CLI hands over no agent transcript. Its session's events.jsonl holds every agent's events, each
+# carrying the agent's id, and is read instead.
+copilot=0
+if [ ! -f "$transcript" ] && [ -f "$session_log" ] \
+    && head -1 "$session_log" | grep -q '"producer":"copilot-agent"'; then
+    copilot=1
+    transcript="$session_log"
+fi
 [ -f "$transcript" ] || exit 0
 
 # Only framework agents are recorded: the type, with any leading `<plugin>:` stripped, is one of the
@@ -46,19 +59,29 @@ done
 meta="$(dirname "$transcript")/agent-${agent_id}.meta.json"
 parent=""
 meta_model=""
-if [ -f "$meta" ]; then
+if [ "$copilot" -eq 1 ]; then
+    # A child of the session names the session as its parent; only an agent's child has a parent.
+    [ "$parent_agent" = "$session_id" ] || parent="${parent_agent:-}"
+elif [ -f "$meta" ]; then
     parent="$(jq -r '.parentAgentId // empty' "$meta" 2>/dev/null | tr -d '\r')"
     meta_model="$(jq -r '.model // empty' "$meta" 2>/dev/null | tr -d '\r')"
 fi
 
 # The prompt is the first user line's content: a string, or an array whose first text block carries
-# the text.
-prompt="$(jq -Rrn '
-    [inputs | select(length > 0) | (fromjson? // empty)]
-    | map(select(.type == "user")) | first | .message.content as $c
-    | if ($c | type) == "string" then $c
-      elif ($c | type) == "array" then ([$c[] | select(.text?) | .text] | first // "")
-      else "" end' < "$transcript" 2>/dev/null | tr -d '\r')"
+# the text. On Copilot it is the agent's first user.message.
+if [ "$copilot" -eq 1 ]; then
+    prompt="$(jq -Rrn --arg id "$agent_id" '
+        [inputs | select(length > 0) | (fromjson? // empty)
+         | select(.agentId == $id and .type == "user.message")]
+        | first | .data.content // ""' < "$transcript" 2>/dev/null | tr -d '\r')"
+else
+    prompt="$(jq -Rrn '
+        [inputs | select(length > 0) | (fromjson? // empty)]
+        | map(select(.type == "user")) | first | .message.content as $c
+        | if ($c | type) == "string" then $c
+          elif ($c | type) == "array" then ([$c[] | select(.text?) | .text] | first // "")
+          else "" end' < "$transcript" 2>/dev/null | tr -d '\r')"
+fi
 
 # A PreToolUse hook prepends these four lines, and a relaunch's Reason line, to step-carrying
 # implementation agents. Older transcripts and agents without an assignment keep no assignment object.
@@ -135,7 +158,43 @@ mkdir -p "$out_dir" 2>/dev/null || exit 0
 # One transcript line per content block, every line of one message carrying the whole message's usage:
 # the lines are grouped by `message.id`, the last line of each group is the message. A line without an
 # id is a group of its own. A message without the cache write split is counted at the 5-minute TTL.
-usage="$(jq -Rn '
+# On Copilot one session.usage_record per model call carries the agent's id. Its inputTokens include the
+# cache read and write. A write cached for an hour or more counts at the 1-hour TTL, any other at 5 minutes.
+# Copilot prices each call itself: copilotUsage.tokenDetails, in nano-AIU, a hundred billion to the dollar.
+# The dollars are kept only when every call carries them.
+if [ "$copilot" -eq 1 ]; then
+    usage="$(jq -Rn --arg id "$agent_id" '
+        def fresh: ((.inputTokens // 0) - (.cacheReadTokens // 0) - (.cacheWriteTokens // 0))
+            | if . < 0 then 0 else . end;
+        def long: (.cacheTtlSeconds // 300) >= 3600;
+        def usd($types): [.copilotUsage.tokenDetails[]? | select(.tokenType | IN($types[]))
+            | .tokenCount * .costPerBatch / .batchSize] | add // 0;
+        [inputs | select(length > 0) | (fromjson? // empty) | select(.agentId == $id)] as $l
+        | ($l | map(select(.type == "session.usage_record") | .data.usage)) as $u
+        | ($l | map(select(.timestamp))) as $t
+        | {
+            input:           ($u | map(fresh) | add // 0),
+            output:          ($u | map(.outputTokens // 0) | add // 0),
+            cache_read:      ($u | map(.cacheReadTokens // 0) | add // 0),
+            cache_create_5m: ($u | map(select(long | not) | .cacheWriteTokens // 0) | add // 0),
+            cache_create_1h: ($u | map(select(long) | .cacheWriteTokens // 0) | add // 0),
+            turns:           ($u | length),
+            peak_ctx:        ($u | map(.inputTokens // 0) | max // 0),
+            model:           ($u | last | .model // ""),
+            window:          ($u | last | .maxPromptTokens // null),
+            started:         ($t | first | .timestamp // ""),
+            ended:           ($t | last  | .timestamp // ""),
+            idle:            [],
+            usd: (if ($u | length) > 0 and ($u | all(.copilotUsage.tokenDetails != null)) then
+                    {read:  ($u | map(usd(["input", "cache_read"])) | add / 1e11),
+                     write: ($u | map(usd(["cache_write"])) | add / 1e11),
+                     out:   ($u | map(usd(["output"])) | add / 1e11)}
+                  else null end)
+          }' < "$transcript" 2>/dev/null | tr -d '\r\n')"
+    # An agent with no call of its own in the log has nothing to record.
+    [ "$(printf '%s' "$usage" | jq -r '.turns // 0' 2>/dev/null | tr -d '\r')" != 0 ] || exit 0
+fi
+[ "$copilot" -eq 1 ] || usage="$(jq -Rn '
     def cc5m: (.message.usage.cache_creation.ephemeral_5m_input_tokens
         // (if (.message.usage.cache_creation | type) == "object" then 0
             else (.message.usage.cache_creation_input_tokens // 0) end));
@@ -179,7 +238,7 @@ idle="$(printf '%s' "$usage" | jq -c '.idle // []' | tr -d '\r')"
 activity_file="${TMPDIR:-/tmp}/tdd-sdlc-agent-activity.$$"
 printf '[]\n' > "$activity_file" 2>/dev/null || exit 0
 trap 'rm -f "$activity_file" "$activity_file.tmp"' EXIT
-if [ -f "$activity_parser" ] && [ -n "$started" ] && [ -n "$ended" ]; then
+if [ "$copilot" -eq 0 ] && [ -f "$activity_parser" ] && [ -n "$started" ] && [ -n "$ended" ]; then
     if ! jq -cRn --arg lane "$agent_id" --arg from "$started" --arg to "$ended" \
         -f "$activity_parser" "$transcript" 2>/dev/null | tr -d '\r' > "$activity_file.tmp"; then
         printf '[]\n' > "$activity_file.tmp"
@@ -245,6 +304,8 @@ line="$(jq -nc \
     --arg workflow "$assignment_workflow" --arg work_file "$assignment_file" \
     --arg items "$assignment_items_text" --arg basis "$assignment_basis" \
     --arg reason "$assignment_reason" \
+    --argjson usd "$(printf '%s' "$usage" | jq -c '.usd // null' | tr -d '\r')" \
+    --argjson window "$(printf '%s' "$usage" | jq -c '.window // null' | tr -d '\r')" \
     --arg preview "$prompt_preview" --argjson prompt_chars "${prompt_chars:-0}" \
     --argjson brief_chars "${brief_chars:-0}" \
     --argjson active "${active:-0}" --argjson idle "${idle:-[]}" \
@@ -262,6 +323,8 @@ line="$(jq -nc \
        peak_ctx: $peak_ctx, seconds: $seconds, active: $active, idle: $idle,
        activity: ($activity[0] // []), offset: $offset}
     + (if $plan == "" then {} else {plan: $plan} end)
+    + (if $usd == null then {} else {usd: $usd} end)
+    + (if $window == null then {} else {window: $window} end)
     + (if $workflow == "" then {} else
          {assignment: {workflow: $workflow, work_file: $work_file,
                        items: (if $items == "none" or $items == "" then [] else ($items | split(" ")) end),

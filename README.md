@@ -183,19 +183,19 @@ Which facts the agents read, who reads each, and what happens when one is absent
 
 ## Configuration
 
-| Setting                                                      | Default | Claude Code                    | Copilot CLI      |
-|--------------------------------------------------------------|---------|--------------------------------|------------------|
-| **Show the running stage** (`showStage`)                     | on      | `/config`                      | no stage line    |
-| **Run the plugin's scripts without asking** (`allowScripts`) | off     | `/config`, or `.tdd-sdlc.json` | `.tdd-sdlc.json` |
+| Setting                                                      | Default | Claude Code | Copilot CLI                  |
+|--------------------------------------------------------------|---------|-------------|------------------------------|
+| **Show the running stage** (`showStage`)                     | on      | `/config`   | no stage line                |
+| **Run the plugin's scripts without asking** (`allowScripts`) | off     | `/config`   | `~/.copilot/tdd-sdlc.json`   |
 
-Copilot CLI has no plugin options, so the plugin reads `.tdd-sdlc.json` at the project root:
+Copilot CLI has no plugin options, so there the plugin reads your own `tdd-sdlc.json` in `$COPILOT_HOME`
+(`~/.copilot` by default). It holds for you in every project. Claude Code ignores the file:
 
 ```json
 { "allowScripts": true }
 ```
 
-Commit it and it holds for everyone who clones the repository. List it in `.gitignore` and it holds for you
-alone. On Copilot, `init-conventions` asks which, and writes the file.
+On Copilot, `init-conventions` asks and writes the file.
 
 ## Stage line
 

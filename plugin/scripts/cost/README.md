@@ -146,6 +146,10 @@ Everything the plan reader's **Portability** section says applies here, and the 
 `report` needs `jq`, and exits 1 saying so without it. `cost.jsonl` stays **UTC**; `cost.md` renders clock
 times in the offset the hooks recorded. The machine's own zone and `TZ` play no part.
 
+On Copilot CLI the hooks read the session's `events.jsonl` instead of Claude Code's transcripts, and keep the
+dollars Copilot priced each call at. A task recorded there alone fetches no rates, as
+[`cost-recording.md`](../../../docs/cost-recording.md#prices) says.
+
 ## Where it stops
 
 It reads the lines' **shape**, not their meaning. A line the hooks never wrote is a run that went unrecorded,

@@ -354,8 +354,16 @@ File format numbers and their changes live in
     under `plugins/cache/`, per version. A `bin/` directory would remove the path, but claude.ai refuses to install
     a plugin that has one.
   - **Trade-off:** off by default, since allowing commands is the operator's call.
-  - **Copilot CLI:** it has no plugin options, so a `.tdd-sdlc.json` at the project root turns it on. A committed
-    file decides for everyone who clones the repository; the hook still allows only the plugin's own scripts.
+  - **Copilot CLI:** it has no plugin options, so the user's own `tdd-sdlc.json` in `$COPILOT_HOME` turns it on.
+    The file sits outside every project. Neither a cloned repository nor an agent writing in the project can turn
+    it on. Where the host has the option, the option alone decides.
+
+- **Scripts run through git on Windows**
+  - **Rule:** hooks, and on Copilot CLI the skills' script calls, run `git -c alias.<name>='!bash' <name> <path>`.
+  - **Why:** Copilot runs commands from PowerShell, where `bash` is often WSL's and cannot open a Windows path.
+    Git for Windows runs its own bash from either shell.
+  - **Trade-off:** the alias runs from the repository's top level, so the allow hook refuses it when the project
+    is a folder inside a larger repository.
 
 ### Proportional cost
 
