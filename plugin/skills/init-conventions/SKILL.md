@@ -123,10 +123,6 @@ One call takes as many questions as the host allows ([`templates/sub-agents.md`]
 TBD has been asked exactly once. "One batch" means before hand-over, not one tool call. Selecting a few "most
 consequential" TBDs and leaving the rest in the files is a defect.
 
-Where your host file has a **Plugin settings** section and the settings file it names sets no `allowScripts`, add
-one question to the round: run the plugin's scripts without a prompt, yes or no. Set `allowScripts` to `true` or
-`false` in that file. Create the file if there is none. Otherwise set the one key and keep the rest.
-
 Write the answers into the files.
 
 Only a TBD the user declined to answer stays in the file, as `TBD — <what to confirm>: <options>`.
@@ -140,5 +136,8 @@ Only a TBD the user declined to answer stays in the file, as `TBD — <what to c
 - **List every fact from `templates/conventions/contract.md` the written files do not state**, with what happens when
   a run meets the gap, as that page gives it. Read the files, not the template headings: a fact stated under any
   heading counts. Where a gap survives because the user declined to answer, say so.
+- Read your host file ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Your host**). If it has a
+  **Plugin settings** section, tell the user about `allowScripts` as that section says. Then ask through the host's
+  ask tool whether to create the file for them. On yes, create it, or set the one key in it and keep the rest.
 - **Stop.** Do not change code, reformat existing sources to match a rule just written, or run build commands
   beyond what the survey needed.

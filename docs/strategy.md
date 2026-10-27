@@ -357,6 +357,8 @@ File format numbers and their changes live in
   - **Copilot CLI:** it has no plugin options, so the user's own `tdd-sdlc.json` in `$COPILOT_HOME` turns it on.
     The file sits outside every project. Neither a cloned repository nor an agent writing in the project can turn
     it on. Where the host has the option, the option alone decides.
+  - **Offered, not asked:** `init-conventions` explains the setting at hand-over and touches the user's file only on
+    a yes. A plugin that reads the home directory the first time it runs looks like snooping; a user refused it.
 
 - **Scripts run through git on Windows**
   - **Rule:** hooks, and on Copilot CLI the skills' script calls, run `git -c alias.<name>='!bash' <name> <path>`.

@@ -195,7 +195,7 @@ Copilot CLI has no plugin options, so there the plugin reads your own `tdd-sdlc.
 { "allowScripts": true }
 ```
 
-On Copilot, `init-conventions` asks and writes the file.
+On Copilot, `init-conventions` ends by explaining the setting and offers to create the file.
 
 ## Stage line
 

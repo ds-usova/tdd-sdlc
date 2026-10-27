@@ -40,4 +40,13 @@ from there. Elsewhere, run `bash "<plugin root>/scripts/<name>/<name>.sh"`.
 ## Plugin settings
 
 The plugin's settings live in the user's own `tdd-sdlc.json` in `$COPILOT_HOME`, `~/.copilot` by default.
-`"allowScripts": true` runs the plugin's scripts without a prompt.
+`"allowScripts": true` runs the plugin's scripts without a prompt. Tell the user:
+
+- **What the scripts do.** Skills and agents call them to read and update the task's files: tick a plan item, check
+  a file's format, record a finding, report what a run cost. They write only inside the project. A cost report may
+  also fetch prices into a cache.
+- **Why turn it on.** One run calls them many times. Each call otherwise waits for the user's approval.
+- **What still asks.** A design approval, a `wontfix`, a pricing refresh, and any call that is not one plain command.
+- **How.** Create the file with `{"allowScripts": true}`.
+
+Read or write the file only after the user asked you to.
