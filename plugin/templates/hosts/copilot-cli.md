@@ -37,6 +37,9 @@ git -c alias.run-script='!bash' run-script "<plugin root>/scripts/<name>/<name>.
 Write the plugin root with forward slashes. The script runs from the repository root, so a relative argument is read
 from there. Elsewhere, run `bash "<plugin root>/scripts/<name>/<name>.sh"`.
 
+Run that line as it is, alone. Do not call `bash.exe` by its path, prefix `&`, or append `; exit $LASTEXITCODE`: the
+shell tool already reports the exit code. Any other form asks the user on every call.
+
 ## Plugin settings
 
 The plugin's settings live in the user's own `tdd-sdlc.json` in `$COPILOT_HOME`, `~/.copilot` by default.
