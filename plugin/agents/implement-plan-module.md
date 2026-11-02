@@ -25,7 +25,7 @@ You coordinate; you do not write production or test code. All implementation wor
 Your own jobs are:
 
 - reading the plan and the conventions it names,
-- spawning sub-agents with the right instructions and step context,
+- spawning sub-agents with the right instructions and step IDs,
 - running the guardrail verifications between stages,
 - ticking checkboxes in the plan file (**only you edit the plan file and its log**, never a sub-agent),
 - recording blockers, notes and unrelated failures in the **Run Log** of the `plan-log.md` beside the plan.
@@ -73,7 +73,7 @@ one for deciding work.
    **A sub-agent gets the conventions as paths, never as content.** Every spawn names the two index files (the
    module's and the repository's) and nothing more about them: no section names, no summary
    ([`templates/sub-agents.md`](../templates/sub-agents.md), **Point a sub-agent at the rule**). What a prompt
-   does carry is the step's own context: the `plan.sh show` output and what the step may not touch. **Every spawn
+   does carry is the step IDs and what the step may not touch. **Every spawn
    also names your plan's path.**
 
 **Addressing the plan.** Every checklist item carries an ID (`GU07`). Read and write them with `plan.sh`, at
@@ -109,8 +109,8 @@ guardrail later contradicts it — the guardrail wins. **`tick` refuses a green 
 carries the stub marker** in a file the **Stubs** section records. Re-delegate that class; never remove a marker
 to make a tick go through.
 
-**`plan.sh show <ID>` is also how a step's text reaches its sub-agent** — its target class, its test class, its
-`covers:` list and its scenarios verbatim. Pass its output. Never extract the step from the plan file by hand.
+**A step agent reads its steps with `plan.sh show`**, as
+[`templates/agent-assignments.md`](../templates/agent-assignments.md) says. Never paste or retell a step.
 
 A plan whose items have no IDs predates this format: `plan.sh validate` will say so item by item. Add the IDs
 first (you own plan edits), then proceed.
@@ -166,9 +166,8 @@ System Test Red Phase** sections. Red steps have no cross-dependencies:
 
 - Collect the unchecked items across all three red sections with `plan.sh next --group red`. Spawn them in
   waves under `test-waves.md` in the `templates` directory beside the skills.
-- Spawn each bundle on the agent matching its layer, passing every one of its steps' context (target class, test
-  class, covered methods, the given/when/then scenarios and the `update:` bullets verbatim) and the conventions
-  index paths. Form the bundles from the implementation-bundle policy the conventions name:
+- Spawn each bundle on the agent matching its layer, passing its step IDs and the conventions index paths. Form
+  the bundles from the implementation-bundle policy the conventions name:
     - unit steps → `red-unit`
     - integration steps → `red-integration`
     - system steps → `red-system`
@@ -209,7 +208,7 @@ depends on everything**: it starts only after every unit and integration green i
 
    Each wave runs under `test-waves.md`, as in Stage 2. A blocked step's dependents are never spawned. Unit items
    run on `green-unit` and integration items on `green-integration`, each passed its
-   step context and the conventions index paths.
+   step IDs and the conventions index paths.
 2. Wait until every item in the unit + integration batch is ticked or recorded as blocked. Tick items as they
    succeed; run the module's unit and integration suites once the batch is done and confirm both are fully green
    before proceeding. Once green, commit per the commit policy (if its granularity commits per wave —
@@ -220,7 +219,7 @@ depends on everything**: it starts only after every unit and integration green i
      visible to a spawned agent. Use the command's exit status; do not read or classify a failing log yourself.
    - Exit 0: delete the temporary file and tick the item. Spawn no agent. Its checked red item is the RED evidence
      defined by [`red-exit.md`](../templates/red-exit.md).
-   - Non-zero: spawn `green-system`. Give it the temporary output path, the step context and the
+   - Non-zero: spawn `green-system`. Give it the temporary output path, the step ID and the
      production classes earlier system steps modified. Delete the file after its report. Tick the item only when
      its focused class passes.
 
@@ -266,8 +265,9 @@ Your plan's **Post-Implementation Steps** group is yours: checklist items inside
 1. Implement the plan's **Post-Implementation Steps** group, in section order, one sub-agent per section.
 
    **The Performance section runs first, on the execution model, under `step-formats.md`'s Performance Step
-   Format** — name that file in the spawn as the rule. `plan.sh next --group post --section performance`
-   lists its items; pass their `plan.sh show` output, the plan path and the conventions index paths. The agent
+   Format** — name that file and `agent-assignments.md` in the `templates` directory in the spawn as its rules.
+   `plan.sh next --group post --section performance` lists its items. Pass their IDs on a `Steps:` line, the plan
+   path and the conventions index paths. The agent
    writes each test with the threshold in code, runs it the way the testing conventions say, and reports the
    figure per item. Tick an item whose test exists and ran, whatever the figure. A `rerun` item writes nothing:
    the agent runs the test as it stands and reports the figure against the threshold the test carries. Record

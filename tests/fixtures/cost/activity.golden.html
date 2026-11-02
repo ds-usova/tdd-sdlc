@@ -23,6 +23,7 @@
       --c-stabilize: #a86b12;
       --c-red: #c2352c;
       --c-green: #2a8249;
+      --c-step: #1d7a72;
       --c-refactor: #7650b0;
       --c-return: #c21f6a;
       --c-orchestrator: #3b434d;
@@ -53,6 +54,7 @@
         --c-stabilize: #d9a24a;
         --c-red: #ee6d63;
         --c-green: #5cc07e;
+        --c-step: #4fbfb3;
         --c-refactor: #ac8ae6;
         --c-return: #f0619f;
         --c-orchestrator: #c9d0d8;
@@ -77,6 +79,7 @@
       --c-stabilize: #d9a24a;
       --c-red: #ee6d63;
       --c-green: #5cc07e;
+      --c-step: #4fbfb3;
       --c-refactor: #ac8ae6;
       --c-return: #f0619f;
       --c-orchestrator: #c9d0d8;
@@ -1287,12 +1290,13 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
         { id: "stabilize", label: "Stabilization", color: "var(--c-stabilize)" },
         { id: "red", label: "Red", color: "var(--c-red)" },
         { id: "green", label: "Green", color: "var(--c-green)" },
+        { id: "step", label: "Rework steps", color: "var(--c-step)" },
         { id: "refactor", label: "Refactor", color: "var(--c-refactor)" },
         { id: "other", label: "Other agents", color: "var(--c-neutral)" }
       ];
       const phaseById = new Map(phases.map((phase) => [phase.id, phase]));
-      const rank = { design: 0, plan: 1, stabilize: 2, red: 3, green: 4, refactor: 5 };
-      const stepPhases = new Set(["stabilize", "red", "green", "refactor"]);
+      const rank = { design: 0, plan: 1, stabilize: 2, red: 3, green: 4, step: 3, refactor: 5 };
+      const stepPhases = new Set(["stabilize", "red", "green", "step", "refactor"]);
       const levels = ["unit", "integration", "system"];
       const icons = {
         chevron: '<svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" '
@@ -1448,6 +1452,9 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
         if (/refactor/.test(type)) {
           return "refactor";
         }
+        if (/(^|:)rework-(step|move)$/.test(type)) {
+          return "step";
+        }
         if (/-module$/.test(type)) {
           return "pipeline";
         }
@@ -1475,6 +1482,9 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
         }
         if (info.phase === "refactor") {
           return "Refactor";
+        }
+        if (info.phase === "step") {
+          return /move$/.test(String(info.lane.agent_type || "")) ? "Copy" : "Rework step";
         }
         if (info.phase === "pipeline" && moduleLabel(info)) {
           return "Pipeline";
@@ -1803,8 +1813,8 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
       const glossary = {
         work: ["Work", "Time when anything ran: a session turn, a tool call or an agent.",
           "Every moment when nothing ran is left out."],
-        implementation: ["Implementation", "From the first stabilization, red, green or refactor agent to the last.",
-          "Only time when something ran counts."],
+        implementation: ["Implementation", "From the first stabilization, red, green, rework step or refactor agent",
+          "to the last. Only time when something ran counts."],
         idle: ["Idle", "Time between the first and the last activity when nothing ran.",
           "A module tab counts only that module's agents.",
           "Waiting for your answer or for a resume counts as idle.",
@@ -2513,7 +2523,7 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
           const byPhase = phases.filter((phase) => phase.id in rank)
             .map((phase) => [phase, returnInfos.filter((info) => info.phase === phase.id).length])
             .filter((entry) => entry[1])
-            .map(([phase, number]) => `${number} ${phase.label.toLowerCase()}`);
+            .map(([phase, number]) => `${phase.label.toLowerCase()} ×${number}`);
           const cost = costOf(returnInfos);
           rows.push([["Returns", "return"], action(count(returnInfos.length), () => $("returns").scrollIntoView()),
             `${duration(worked(returnInfos.flatMap((info) => info.active)))}${cost ? ` · ${cost}` : ""}`,
@@ -2530,7 +2540,7 @@ eyJzY2hlbWEiOjMsInRhc2siOiI3LWFkZC13aWRnZXQiLCJvZmZzZXQiOiIrMDIwMCIsIml0ZW1fdGl0
           const byPhase = phases
             .map((phase) => [phase, retries.filter((info) => info.phase === phase.id).length])
             .filter((entry) => entry[1])
-            .map(([phase, number]) => `${number} ${phase.label.toLowerCase()}`);
+            .map(([phase, number]) => `${phase.label.toLowerCase()} ×${number}`);
           const cost = costOf(retries);
           rows.push([["Retries", "retry"], count(retries.length),
             `${duration(worked(retries.flatMap((info) => info.active)))}${cost ? ` · ${cost}` : ""}`,

@@ -13,7 +13,9 @@
   - test-files:
     - `test/ParserTest.java`
   - frozen: `ATest`
-  - cover: `ParserTest`
+  - cover: `ParserTest` · given an empty input, when parsed, then nothing is returned
+  - model: executing
+  - checkpoint: most of the module calls the parser
 
 - [x] WK02 · tests · split the parser tests
   - test-files:

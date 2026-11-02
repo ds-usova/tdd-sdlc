@@ -19,10 +19,8 @@ deleted.
 
 The orchestrator's prompt provides:
 
-- **the plan file path** and the **item ids** to apply, in order — read each item's text with `plan.sh show`, never by
-  extracting it from the plan by hand. `plan.sh` ships with the skill at `scripts/plan/plan.sh` — under
-  `${CLAUDE_PLUGIN_ROOT}` (left unexpanded: [`sub-agents.md`](../templates/sub-agents.md), **Your host**) when installed
-  as a plugin, under `.claude/` in a plain checkout — README beside it;
+- **the plan file path** and the **item ids** to apply, in order, on its `Steps:` line — read them with `plan.sh show`,
+  as [`agent-assignments.md`](../templates/agent-assignments.md) says;
 - **the module**;
 - **the execution mode** — whole group or stabilization-wave bundle;
 - **the module conventions** — the paths of the module's `docs/conventions.md` and the repository-wide one.

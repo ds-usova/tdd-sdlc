@@ -116,7 +116,60 @@ out="$(agent_hook rework-module 'whole work file' \
 rework_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
 check_match "a rework steps file records its workflow" '^Workflow: rework$' "$rework_header"
 check_match "a rework omits abandoned items" '^Assigned items: WK01 WK03$' "$rework_header"
+out="$(agent_hook rework-step 'one step' "Apply this step of docs/7-rework/module-a/steps.md:
+- [ ] WK03 · pin · enforce the layering rule
+  - needs: WK02")"
+step_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+check_match "a rework step records its workflow" '^Workflow: rework$' "$step_header"
+check_match "a rework step records only its pasted step" '^Assigned items: WK03$' "$step_header"
+out="$(agent_hook red-unit 'cover of one copy' "Steps: WK01
+Write the covers in docs/7-rework/module-a/steps.md.")"
+cover_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+out="$(agent_hook rework-move 'one copy' "Apply this step of docs/7-rework/module-a/steps.md:
+- [ ] WK01 · copy · copy the parser into Parser")"
+move_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+check_match "a rework copy records only its pasted step" '^Assigned items: WK01$' "$move_header"
+check_match "a rework cover records its workflow" '^Workflow: rework$' "$cover_header"
+check_match "a rework cover records the step it covers" '^Assigned items: WK01$' "$cover_header"
+out="$(agent_hook red-unit 'cover of one copy' "For docs/7-rework/rework.md, write the cover of this step of
+docs/7-rework/module-a/steps.md, whose class came from the upgrade of the parser:
+Steps: WK01")"
+cover_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+check_match "a rework cover naming rework.md first is read from its steps file" \
+  '^Work file: docs/7-rework/module-a/steps.md$' "$cover_header"
+check_match "and the word upgrade in its text does not make it an upgrade" '^Workflow: rework$' "$cover_header"
+touch "$P/docs/6-upgrade/upgrade.md"
+out="$(agent_hook red-unit 'cover of one migration' "Write the test for this step of docs/6-upgrade/module-a/steps.md:
+- [ ] UP05 · bump · junit")"
+cover_header="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+check_match "a red agent on an upgrade's steps file records the upgrade" '^Workflow: upgrade-deps$' "$cover_header"
+rm "$P/docs/6-upgrade/upgrade.md"
 
+out="$(agent_hook rework-step 'one step' "Steps: WK03
+Apply docs/7-rework/module-a/steps.md. It waited on WK01.
+- [ ] WK01 · extract · move the parser into Parser")"
+check_match "a Steps line assigns only its IDs" '^Assigned items: WK03$' \
+  "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+out="$(agent_hook red-unit 'covers' "Steps: WK01, WK03
+Write the covers in docs/7-rework/module-a/steps.md.")"
+check_match "a Steps line assigns every ID on it" '^Assigned items: WK01 WK03$' \
+  "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+
+out="$(agent_hook red-unit 'reproduction brief' "Reproduce the case docs/7-rework/module-a/steps.md noticed on WK03.")"
+check_match "a rework reproduction brief is assigned no step" '^Assigned items: none$'   "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+out="$(agent_hook rework-step 'one step' "**Steps:** WK03
+Apply docs/7-rework/module-a/steps.md. It waited on WK01.")"
+check_match "a bold Steps line is read too" '^Assigned items: WK03$'   "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+for line in '- Steps: WK03' '**Steps**: WK03' 'steps: WK03'; do
+  out="$(agent_hook red-unit 'cover' "$line
+Write the covers in docs/7-rework/module-a/steps.md. It waited on WK01.")"
+  check_match "a Steps line written as '$line' is read" '^Assigned items: WK03$' \
+    "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
+done
+out="$(agent_hook rework-step 'steps' "Steps: WK01-WK03
+Apply docs/7-rework/module-a/steps.md.")"
+check_match "a range on the Steps line assigns every ID in it" '^Assigned items: WK01 WK02 WK03$' \
+  "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.updatedInput.prompt' | head -4)"
 # --- the commit-message hook
 # Each pair is a command and the ids the hook must name for it, separated by a pipe.
 for pair in "git commit -m 'Implements ST01 and GU07'|ST01, GU07" \

@@ -13,19 +13,20 @@ allowed-tools: >-
 
 Change the shape of code the repository already has, never what it does.
 
-## The Five Kinds of Step
+## The Seven Kinds of Step
 
 - `inline` reshapes or relocates inside classes that already exist
-- `extract` moves responsibility to another class, new or already there
+- `extract` moves responsibility to a class that already exists
+- `copy` fills a new class, stubbed by a `stabilize` step, with lines copied from the old one
+- `switch` makes the old class delegate to what was copied, and drops it
 - `tests` restructures test code and touches no production file
 - `pin` adds, tightens or drops a check or a setting
-- `stabilize` moves a signature and carries every call site it breaks to compiling
+- `stabilize` moves a signature, or stubs a new class, and carries every call site it breaks to compiling
 
 What each edits, runs and owes is [`applying-a-step.md`](applying-a-step.md); its lines are
 [`step-format.md`](step-format.md). Both sit beside this file.
 
-**Moved code needs no red leg.** **A `stabilize` step is the precondition of whatever works against the signature
-it moved.**
+**A `stabilize` step is the precondition of whatever works against the signature it moved.**
 
 ## When Not To Use It
 
@@ -98,20 +99,16 @@ none and ask nothing.
 after any answer or re-classification written in Phase 2.
 
 1. **`shared/steps.md` first, alone**, where there is one, by its own `rework-module` agent given every module
-   on the seam. Its exit condition: every module on the seam compiles, passes its layering check, and its suite
-   stands where phase 0 left it apart from exactly what its `disables:` turned off. A blocked shared file stops
-   the run there.
+   on the seam. Its exit condition: every module on the seam compiles, passes its layering check, and every
+   step's own runs are green. A blocked shared file stops the run there.
 2. **One `rework-module` agent per steps file, concurrently**, spawned and waited for as
-   [`templates/sub-agents.md`](../../templates/sub-agents.md) says, capped and given its model by what the
-   conventions say about the cap on concurrent agents and the models, the default there where they say
-   nothing; each handed its file's path, its module, its
-   baseline figures, what the shared file disabled in its module, and `rework.md`. It applies its steps in ID
-   order and returns finished or blocked. An agent returning on an exhausted budget is escalated once before
-   its return counts as blocked ([`templates/sub-agents.md`](../../templates/sub-agents.md), **Budget and
-   escalation**). A blocked return is [`templates/sub-agents.md`](../../templates/sub-agents.md), **A blocked
-   return**.
+   [`templates/sub-agents.md`](../../templates/sub-agents.md) says, capped and given its model by what the conventions
+   say about the cap on concurrent agents and the models, the default there where they say nothing; each handed its
+   file's path, its module, what the shared file disabled in its module, and `rework.md`. It runs its steps in ID order
+   and returns finished or blocked. Its blocked return is never escalated. A blocked return is
+   [`templates/sub-agents.md`](../../templates/sub-agents.md), **A blocked return**.
 
-**A step reaches a sub-agent as `rework.sh show <ID> --file <steps>`**, never as a prompt retelling it.
+**A sub-agent reads its steps itself**, as [`agent-assignments.md`](../../templates/agent-assignments.md) says.
 
 **Commit as the conventions' commit policy says**; where they state none, as
 [`contract.md`](../../templates/conventions/contract.md) says.
@@ -127,10 +124,10 @@ too. A defect found along the way is a new rework or a new task.
    still disabled names the step that left it, and the directory is not archived. An invariant from **What must
    stay true** that could not be kept, and a step abandoned — `abandoned — <why>` on its header, its `RL` entry
    in the log's Run Log — are reported here; `status` counts an abandoned step closed and lists it apart.
-2. **A refactor round per module** — see below. **Then one full build and full suite of every affected module,
-   green** — the one full run of the rework. **Skipped where item 8's list holds an entry that runs the suite
-   over this same tree**; the build conventions name it, and its verdict is this one. A red run belongs to the
-   step or refactor that edited what failed.
+2. **A refactor round per module** — see below. **Then one full build and full suite of every affected module, green** —
+   the one full run of the rework after Phase 0. **Skipped where item 8's list holds an entry that runs the suite over
+   this same tree**; the build conventions name it, and its verdict is this one. A red run belongs to the step or
+   refactor that edited what failed. Where the run committed per step, find it by bisecting over the step commits.
 3. **Run every performance test the user's `- A:` named**, the way the testing conventions say, and keep each
    figure beside its threshold for the report. Then **write `review/findings.md`** into the rework's directory,
    in the shape [`findings.md`](../../templates/findings.md) gives: **Critical**, **Bug** and **Performance** — a
@@ -163,7 +160,7 @@ conventions name for the refactor pass — the session's model where they name n
 modules. Its prompt's first line is `Work file: <the module's steps file>`, `rework.md` where there is none.
 Each gets its module's diff from the
 **Baseline:** commit, `rework.md` as the brief a tidier shape must not contradict, the module's conventions
-by name, and the last full suite run's figures for its module with whether the tree has changed since.
+by name, and word that the suite runs once after it.
 
 ## Report
 

@@ -1,7 +1,7 @@
 ---
 name: red-integration
 tools: Read, Write, Edit, Glob, Grep, Bash, TodoWrite
-description: 'Spawned by implement-plan-module, Stage 2, with plan steps; or by any skill or pipeline with a reproduction brief (templates/reproducing.md). Not for direct use — it needs step context only an orchestrator has. TDD Integration Red Phase step agent: writes meaningful, compiling integration tests for one class against the real thing it talks to (RED phase — tests must compile and fail at runtime until the class is implemented). Handles both variants: a class driven directly against real infrastructure, and a class the framework calls with its collaborators mocked. Stack-agnostic; all framework, naming, and run-command detail comes from the module conventions the orchestrator points it at.'
+description: 'Spawned by implement-plan-module, Stage 2, with plan steps; or by rework-module with a rework''s copy steps; or by any skill or pipeline with a reproduction brief (templates/reproducing.md). Not for direct use — it needs step context only an orchestrator has. TDD Integration Red Phase step agent: writes meaningful, compiling integration tests for one class against the real thing it talks to (RED phase — tests must compile and fail at runtime until the class is implemented). Handles both variants: a class driven directly against real infrastructure, and a class the framework calls with its collaborators mocked. Stack-agnostic; all framework, naming, and run-command detail comes from the module conventions the orchestrator points it at.'
 ---
 
 # TDD Integration Red Phase Step Agent
@@ -28,7 +28,8 @@ Stay inside your own step: your test class and its test data files are yours alo
 
 ## Input
 
-The orchestrator's prompt provides:
+**Unless the header's `Assigned items` is `none`, read those steps with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Target class** — the class under test (its stubs already exist and compile).
 - **Test class** — the integration test class to create or extend.
@@ -158,6 +159,12 @@ you wrote, and return; the orchestrator runs the wave's test classes and re-dele
 
 Sometimes the orchestrator hands you a case instead of plan steps. Then your whole job is one test, done the
 way `templates/reproducing.md`, **The reproduction**, says. Read it before writing the test.
+
+## A Rework's Copy Steps
+
+In a rework, your steps are `copy` steps. Each scenario is a `cover:` line naming your test class. The target
+class is the stub in the step's `files:`. Assert what its `from:` lines do at the Baseline commit `rework.md`
+names. Add no `added:` case.
 
 ## Giving Up
 

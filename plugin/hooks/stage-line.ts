@@ -23,6 +23,8 @@ const ROLES: Record<string, Role> = {
   'implement-plan-module': { stage: 'verify', isModule: true, isReadOnly: false },
   'fix-bug-module': { stage: 'fix', isModule: true, isReadOnly: false },
   'rework-module': { stage: 'rework', isModule: true, isReadOnly: false },
+  'rework-step': { stage: 'rework', isModule: false, isReadOnly: false },
+  'rework-move': { stage: 'rework', isModule: false, isReadOnly: false },
   'upgrade-deps-module': { stage: 'upgrade', isModule: true, isReadOnly: false },
   'stabilize': { stage: 'stabilization', isModule: false, isReadOnly: false },
   'refactor': { stage: 'refactor', isModule: false, isReadOnly: false },

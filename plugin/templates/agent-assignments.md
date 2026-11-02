@@ -16,12 +16,22 @@ The hook derives the workflow, work file and item IDs from the agent type, promp
 known implementation-agent launch when those values disagree or cannot be resolved. Do not write the header in
 the prompt yourself.
 
-For a plan step agent, pass the assigned items' `plan.sh show` output as the prompt's step context. Paste it
-as it prints, not inside backticks. Outside that output, name no other item of the agent's own kind by its ID.
-The hook assigns such an ID it finds in the prose. Name that item by its class or its test instead. IDs of
-another kind, such as the red steps a stabilization agent must agree with, are fine. For a module
-agent that owns a whole work file, name that file in the prompt. The hook assigns every item still open in it.
-A reproduction brief with no checklist items records `none`.
+**A step agent reads its own steps.** Put its item IDs on one `Steps:` line of the prompt, and name its work file.
+Never paste or retell a step. The hook assigns the IDs on that line and no other, so the rest of the prompt may
+name any item. The agent runs its work file's script with `show` on the IDs of
+the header's **Assigned items** line, or of the `Steps:` line where no header was added:
+
+| Work file               | Command                                |
+|-------------------------|----------------------------------------|
+| a plan                  | `plan.sh show <IDs> <plan>`            |
+| a rework's steps file   | `rework.sh show <IDs> --file <steps>`  |
+| an upgrade's steps file | `upgrade.sh show <IDs> --file <steps>` |
+
+Each script sits at `scripts/<name>/<name>.sh` under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
+[`sub-agents.md`](sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain checkout.
+
+For a module agent that owns a whole work file, name that file in the prompt. The hook assigns every item still
+open in it. A reproduction brief with no checklist items records `none`.
 
 The description states the assignment at the project's useful boundary. Use a feature, component or source
 grouping for a bundle. Use `whole work file` for a module agent and `reproduction brief` for an unplanned case.

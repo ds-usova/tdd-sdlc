@@ -1,0 +1,679 @@
+# title
+  "7-add-widget"
+# theme
+  "Theme: system"
+# scopes
+  button.scope
+    span "Whole task"
+    span.scope-meta "15 agents"
+  button.scope title="module-a/plan.md"
+    span "module-a"
+    span.scope-meta "12 agents"
+  button.scope title="module-b/plan.md"
+    span "module-b"
+    span.scope-meta "1 agent"
+# facts
+  div
+    dt.term "Work" tip="Work | Time when anything ran: a session turn, a tool call or an agent. | Every moment when nothing ran is left out."
+    dd "42m 40s"
+  div
+    dt.term "Implementation" tip="Implementation | From the first stabilization, red, green, rework step or refactor agent | to the last. Only time when something ran counts."
+    dd "22m"
+  div
+    dt.term "Idle" tip="Idle | Time between the first and the last activity when nothing ran. | A module tab counts only that module's agents. | Waiting for your answer or for a resume counts as idle. | A stretch over five minutes also shrinks to 45 seconds on the scale."
+    dd "36m"
+  div
+    dt.term "Agents" tip="Agents | Sub-agents launched for this task, or for the module in view."
+    dd "15"
+  div
+    dt.term "Waves" tip="Wave | The agents one orchestrator launched in one phase, | with at most 60 seconds between launches."
+    dd "7"
+  div
+    dt.term "Agent cost" tip="Agent cost | What the sub-agents would cost at API rates. The main session is not included. | A * means some agent has no price."
+    dd "$5.29"
+# worth-list
+  span.worth-kind "Longest phase"
+  span.worth-subject
+    button.inline-link "Red"
+  span.worth-numbers "22m · 52% of work"
+  span.worth-note
+  span.worth-kind "Longest in red"
+  span.worth-subject
+    button.inline-link "System red · #rs"
+  span.worth-numbers "4m"
+  span.worth-note
+  span.worth-kind
+    span.term "Returns" tip="Return | An agent launched after a later phase had started: in its own orchestrator for a step | agent, anywhere in the run for a design or plan agent. For example a red agent after green began. | Usually the plan changed mid-run."
+  span.worth-subject
+    button.inline-link "1"
+  span.worth-numbers "2m · $0.00"
+  span.worth-note "red ×1"
+# gantt
+  div.row.axis
+    div.axis-corner
+      span "UTC+02:00"
+      span.col.col-model
+        span.term "Model" tip="Model | The model the agent ran on. | "mixed" when the row's agents used more than one."
+      span.col.col-time
+        span.term "Time" tip="Time | A phase: from its first agent's start to its last agent's end, | counting only time when something ran. | An agent: its running time. Main session and pipeline agents: their own work only."
+      span.col.col-tools
+        span.term "Tools" tip="Tools | Time when at least one tool call of the row was running. | Parallel calls count once here."
+      span.col.col-cost
+        span.term "Cost" tip="Cost | The agents' cost at API rates."
+    div.track
+      div.lane
+        span.axis-cursor [hidden]
+        span.break.axis-break tip="6m idle | 15:49:00 → 15:55:00 | Cut out of the scale and the totals"
+        span.break-label
+          span "6m idle"
+        span.break.axis-break tip="8m idle | 16:01:00 → 16:09:00 | Cut out of the scale and the totals"
+        span.break-label
+          span "8m idle"
+        span.break.axis-break tip="21m idle | 16:39:00 → 17:00:00 | Cut out of the scale and the totals"
+        span.break-label
+          span "21m idle"
+        span.tick
+          span "15:45"
+        span.tick
+          span "16:15"
+        span.tick
+          span "16:20"
+        span.tick
+          span "16:25"
+        span.tick
+          span "16:30"
+        span.tick
+          span "16:35"
+        span.return-mark tip="Return to red | Integration red · #gp2 | 16:30:00, after green had started"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Main session"
+          span.meta
+            span.term "own work, delegation left out" tip="Own work | The row's own tool calls and model turns. | Time spent waiting for its sub-agents is left out."
+        span.col.col-model
+        span.col.col-time "0s"
+        span.col.col-tools
+        span.col.col-cost
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "session sess-1"
+          span.col.col-model
+          span.col.col-time "0s"
+          span.col.col-tools
+          span.col.col-cost
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Design"
+          span.meta
+            span.term "16% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 1 agent"
+        span.col.col-model "Opus"
+        span.col.col-time "7m"
+        span.col.col-tools
+        span.col.col-cost "$0.00"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+        span.bar.cover tip="Design | 7m · 15:42:00 → 15:49:00"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "#gr"
+          span.col.col-model "Opus"
+          span.col.col-time "7m"
+          span.col.col-tools
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.span tip="grill-design · #gr | 7m · 15:42:00 → 15:49:00 | no tool calls recorded"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Plan"
+          span.meta
+            span.term "14% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 1 agent"
+        span.col.col-model "Sonnet"
+        span.col.col-time "6m"
+        span.col.col-tools
+        span.col.col-cost "$0.33"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+        span.bar.cover tip="Plan | 6m · 15:55:00 → 16:01:00"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "#a6"
+            span.meta "no activity recorded"
+          span.col.col-model "Sonnet"
+          span.col.col-time "6m"
+          span.col.col-tools
+          span.col.col-cost "$0.33"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.span.unrecorded tip="review-plan · #a6 | 6m · 15:55:00 → 16:01:00 | no tool calls recorded"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Pipeline agents"
+          span.meta
+            span.term "own work, delegation left out" tip="Own work | The row's own tool calls and model turns. | Time spent waiting for its sub-agents is left out."
+        span.col.col-model
+        span.col.col-time "0s"
+        span.col.col-tools
+        span.col.col-cost "$4.84"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "Pipeline · module-a"
+            span.meta "no activity recorded"
+          span.col.col-model "Opus"
+          span.col.col-time "0s"
+          span.col.col-tools
+          span.col.col-cost "$2.29"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "Pipeline · module-a"
+            span.meta "no activity recorded"
+          span.col.col-model "Opus"
+          span.col.col-time "0s"
+          span.col.col-tools
+          span.col.col-cost "$2.50"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "Pipeline · module-b"
+            span.meta "no activity recorded"
+          span.col.col-model "Opus"
+          span.col.col-time "0s"
+          span.col.col-tools
+          span.col.col-cost "$0.04"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Red"
+          span.meta
+            span.term "52% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 6 agents"
+            "· 5 waves"
+        span.col.col-model "mixed"
+        span.col.col-time "22m"
+        span.col.col-tools "30s"
+        span.col.col-cost "$0.12"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+        span.bar.wave tip="Red · wave 1 | 1 agent · 22m | 16:10:00 → 16:32:00"
+        span.wave-label "W1 · 1"
+        span.bar.wave tip="Red · wave 2 | 2 agents · 3m | 16:13:00 → 16:16:00"
+        span.wave-label "W2 · 2"
+        span.bar.wave tip="Red · wave 3 | 1 agent · 2m | 16:20:00 → 16:22:00"
+        span.wave-label "W3 · 1"
+        span.bar.wave tip="Red · wave 4 | 1 agent · 1m | 16:20:00 → 16:21:00"
+        span.bar.wave tip="Red · wave 5 | 1 agent · 1m | 16:22:00 → 16:23:00"
+        span.wave-label "W5 · 1"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.name
+              span.swatch
+              span.name-main "Unit red"
+            span.meta "3 agents"
+          span.col.col-model "Haiku"
+          span.col.col-time "4m"
+          span.col.col-tools
+          span.col.col-cost "$0.12"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.cover tip="Unit red | 3m · 16:13:00 → 16:16:00"
+          span.bar.cover tip="Unit red | 1m · 16:20:00 → 16:21:00"
+    div.children [hidden]
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#a2"
+              span.meta "module-a · no activity recorded"
+            span.col.col-model "Haiku"
+            span.col.col-time "2m"
+            span.col.col-tools
+            span.col.col-cost "$0.05"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span.unrecorded tip="Unit red · #a2 | 2m · 16:13:00 → 16:15:00 | no tool calls recorded"
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#a5"
+              span.meta "module-a · no activity recorded"
+            span.col.col-model "Haiku"
+            span.col.col-time "3m"
+            span.col.col-tools
+            span.col.col-cost "$0.06"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span.unrecorded tip="Unit red · #a5 | 3m · 16:13:00 → 16:16:00 | no tool calls recorded"
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#ex"
+              span.meta "module-a"
+            span.col.col-model "Haiku"
+            span.col.col-time "1m"
+            span.col.col-tools
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span tip="Unit red · #ex | 1m · 16:20:00 → 16:21:00 | no tool calls recorded"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.name
+              span.swatch
+              span.name-main "Integration red"
+            span.meta "1 agent"
+          span.col.col-model "Opus"
+          span.col.col-time "2m"
+          span.col.col-tools
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.cover tip="Integration red | 2m · 16:20:00 → 16:22:00"
+    div.children [hidden]
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#gp1"
+              span.meta "module-a · no activity recorded"
+            span.col.col-model "Opus"
+            span.col.col-time "2m"
+            span.col.col-tools
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span.unrecorded tip="Integration red · #gp1 | 2m · 16:20:00 → 16:22:00 | no tool calls recorded"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.name
+              span.swatch
+              span.name-main "System red"
+            span.meta "2 agents"
+          span.col.col-model "Opus"
+          span.col.col-time "5m"
+          span.col.col-tools "30s"
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.cover tip="System red | 2m · 16:10:00 → 16:12:00"
+          span.bar.cover tip="System red | 1m · 16:22:00 → 16:23:00"
+          span.bar.cover tip="System red | 2m · 16:30:00 → 16:32:00"
+    div.children [hidden]
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#rs"
+              span.meta "module-a"
+            span.col.col-model "Opus"
+            span.col.col-time "4m"
+            span.col.col-tools "30s"
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span tip="System red · #rs | 4m · 16:10:00 → 16:32:00 | tools 30s"
+            span.bar.span tip="System red · #rs | 4m · 16:10:00 → 16:32:00 | tools 30s"
+            span.bar.call.tool tip="Bash | 30s · 16:11:00 → 16:11:30"
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#self"
+              span.meta "module-a · no activity recorded"
+            span.col.col-model "Opus"
+            span.col.col-time "1m"
+            span.col.col-tools
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span.unrecorded tip="System red · #self | 1m · 16:22:00 → 16:23:00 | no tool calls recorded"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Green"
+          span.meta
+            span.term "2% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 2 agents"
+            "· 1 wave"
+        span.col.col-model "Haiku"
+        span.col.col-time "1m"
+        span.col.col-tools
+        span.col.col-cost "$0.00"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+        span.bar.wave tip="Green · wave 1 | 2 agents · 1m | 16:20:00 → 16:21:00"
+        span.wave-label "W1 · 2"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.name
+              span.swatch
+              span.name-main "Unit green"
+            span.meta "2 agents"
+          span.col.col-model "Haiku"
+          span.col.col-time "1m"
+          span.col.col-tools
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.cover tip="Unit green | 1m · 16:20:00 → 16:21:00"
+    div.children [hidden]
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#bk"
+              span.meta "module-a"
+            span.col.col-model "Haiku"
+            span.col.col-time "1m"
+            span.col.col-tools
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span tip="Unit green · #bk | 1m · 16:20:00 → 16:21:00 | no tool calls recorded"
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "#ws"
+              span.meta "module-a"
+            span.col.col-model "Haiku"
+            span.col.col-time "1m"
+            span.col.col-tools
+            span.col.col-cost "$0.00"
+        div.track
+          div.lane
+            span.break
+            span.break
+            span.break
+            span.bar.span tip="Unit green · #ws | 1m · 16:20:00 → 16:21:00 | no tool calls recorded"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Refactor"
+          span.meta
+            span.term "1% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 1 agent"
+            "· 1 wave"
+        span.col.col-model "Opus"
+        span.col.col-time "20s"
+        span.col.col-tools
+        span.col.col-cost "$0.00"
+    div.track
+      div.lane
+        span.break
+        span.break
+        span.break
+        span.bar.wave tip="Refactor · wave 1 | 1 agent · 20s | 16:30:00 → 16:30:20"
+        span.wave-label "W1 · 1"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "#orph"
+            span.meta "module-a · no activity recorded"
+          span.col.col-model "Opus"
+          span.col.col-time "20s"
+          span.col.col-tools
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.break
+          span.break
+          span.break
+          span.bar.span.unrecorded tip="Refactor · #orph | 20s · 16:30:00 → 16:30:20 | no tool calls recorded"
+# returns-gantt
+  div.row.axis.with-stages
+    div.axis-corner
+      span "UTC+02:00"
+      span.col.col-model
+        span.term "Model" tip="Model | The model the agent ran on. | "mixed" when the row's agents used more than one."
+      span.col.col-time
+        span.term "Time" tip="Time | A phase: from its first agent's start to its last agent's end, | counting only time when something ran. | An agent: its running time. Main session and pipeline agents: their own work only."
+      span.col.col-tools
+        span.term "Tools" tip="Tools | Time when at least one tool call of the row was running. | Parallel calls count once here."
+      span.col.col-cost
+        span.term "Cost" tip="Cost | The agents' cost at API rates."
+    div.track
+      div.lane
+        span.axis-cursor [hidden]
+        span.tick
+          span "16:10"
+        span.tick
+          span "16:15"
+        span.tick
+          span "16:20"
+        span.tick
+          span "16:25"
+        span.tick
+          span "16:30"
+        span.stage-chip "Red" tip="Red stage | 16:10:00 → 16:20:00 | The latest phase the main flow had started."
+        span.stage-chip "Green" tip="Green stage | 16:20:00 → 16:30:00 | The latest phase the main flow had started."
+        span.stage-chip "Refactor" tip="Refactor stage | 16:30:00 → 16:32:00 | The latest phase the main flow had started."
+  div.row
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "No plan item"
+          span.meta "1 return · red ×1"
+        span.col.col-model "Opus"
+        span.col.col-time "2m"
+        span.col.col-tools
+        span.col.col-cost "$0.00"
+    div.track
+      div.lane
+        span.bar.span tip="Integration red · #gp2 | 2m · 16:30:00 → 16:32:00 | back from green"
+  div.children [hidden]
+    div.row.return-row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "Integration red · #gp2"
+            span.meta
+              "module-a"
+              "·"
+              span.return-note.term "back from green" tip="Return | An agent launched after a later phase had started: in its own orchestrator for a step | agent, anywhere in the run for a design or plan agent. For example a red agent after green began. | Usually the plan changed mid-run."
+              "·"
+              "no activity recorded"
+          span.col.col-model "Opus"
+          span.col.col-time "2m"
+          span.col.col-tools
+          span.col.col-cost "$0.00"
+      div.track
+        div.lane
+          span.bar.span.unrecorded tip="Integration red · #gp2 | 2m · 16:30:00 → 16:32:00 | no tool calls recorded"
+  div.stage-overlay
+    span.stage-band
+    span.stage-band
+    span.stage-band
+# escalations [hidden]
+# by-tool
+  div.by-tool-row
+    span.tool-name "Bash"
+    span.meter
+      span
+    span.right.total "30s"
+    span.right "1 call"
+# repeated-body
+  tr
+    td.empty "No shell command ran more than once."
+# longest-body
+  tr.clickable
+    td.n "30s"
+    td "Bash"
+    td.cmd
+      span.mono "—"
+    td.who
+      span.who-dot
+      "System red"
+    td.n "16:11"
+# panel [hidden]
+# tooltip [hidden]

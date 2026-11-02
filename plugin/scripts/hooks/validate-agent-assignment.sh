@@ -15,7 +15,7 @@ agent="${agent##*:}"
 case "$agent" in
     implement-plan-module|stabilize|red-unit|red-integration|\
     red-system|green-unit|green-integration|\
-    green-system|fix-bug-module|rework-module|upgrade-deps-module) ;;
+    green-system|fix-bug-module|rework-module|rework-step|rework-move|upgrade-deps-module) ;;
     *) exit 0 ;;
 esac
 
@@ -54,7 +54,7 @@ case "$agent" in
         workflow="implement-plan"; work_file="$(pick_path '/plan\.md$')" ;;
     fix-bug-module)
         workflow="fix-bug"; work_file="$(pick_path '/(shared/)?fix\.md$')" ;;
-    rework-module)
+    rework-module|rework-step|rework-move)
         workflow="rework"; work_file="$(pick_path '/steps\.md$')"
         [ -n "$work_file" ] || work_file="$(pick_path '/rework\.md$')" ;;
     upgrade-deps-module)
@@ -65,8 +65,12 @@ case "$agent" in
             workflow="implement-plan"
         elif work_file="$(pick_path '/(shared/)?fix\.md$')" && [ -n "$work_file" ]; then
             workflow="fix-bug"
-        elif work_file="$(pick_path '/rework\.md$|/steps\.md$')" && [ -n "$work_file" ]; then
-            if printf '%s' "$prompt" | grep -qi 'upgrade'; then workflow="upgrade-deps"
+        elif work_file="$(pick_path '/steps\.md$')"
+            [ -n "$work_file" ] || work_file="$(pick_path '/(rework|upgrade)\.md$')"
+            [ -n "$work_file" ]; then
+            # A steps file's workflow is the main file its task directory holds, not a word in the prompt.
+            task_dir="$(printf '%s' "$work_file" | cut -d/ -f1-2)"
+            if [ -f "$repo_root/$task_dir/upgrade.md" ]; then workflow="upgrade-deps"
             else workflow="rework"; fi
         else
             workflow="small-change"; work_file="none"
@@ -96,16 +100,34 @@ case "$agent" in
     green-unit) prefix="GU" ;;
     green-integration) prefix="GI" ;;
     green-system) prefix="GS" ;;
+    rework-step|rework-move) prefix="WK" ;;
 esac
+# A red agent writing a rework copy's cover is assigned the copy steps on its `Steps:` line, and nothing else:
+# a reproduction brief in a rework names steps in prose without covering them.
+steps_only=""
+case "$agent" in red-*) [ "$workflow" = "rework" ] && prefix="WK" && steps_only=1 ;; esac
 
 items=""
 if [ "$work_file" != "none" ] && [ -f "$repo_root/$work_file" ]; then
     if [ -n "$prefix" ]; then
-        # Pasted item lines win, even indented or backticked: their `after:` names other items.
-        # Without one, any ID named in prose counts.
+        # A `Steps:` line wins: the rest of the prompt may name other items. Without one, pasted item lines win,
+        # even indented or backticked: their `after:` names other items. Without those, any ID in prose counts.
+        # The line may be bulleted, bold either side of the colon, or lowercase. A range lists every ID in it.
         items="$(printf '%s\n' "$prompt" \
+            | sed -n -E 's/^[[:space:]>]*([-*][[:space:]]+)?(\*\*)?[Ss][Tt][Ee][Pp][Ss](:\*\*|\*\*:|:)(.*)$/\4/p' \
+            | head -1 | awk -v p="$prefix" '{
+                gsub(/–/, "-"); gsub(/[ \t]*-[ \t]*/, "-")
+                n = split($0, t, /[^A-Za-z0-9-]+/)
+                for (i = 1; i <= n; i++) {
+                    if (t[i] ~ ("^" p "[0-9][0-9]+-" p "[0-9][0-9]+$")) {
+                        split(t[i], r, "-"); a = substr(r[1], length(p) + 1); b = substr(r[2], length(p) + 1)
+                        for (k = a + 0; k <= b + 0; k++) printf "%s%0" length(a) "d\n", p, k
+                    } else if (t[i] ~ ("^" p "[0-9][0-9]+$")) print t[i]
+                }
+            }')"
+        [ -n "$items" ] || [ -n "$steps_only" ] || items="$(printf '%s\n' "$prompt" \
             | sed -n -E "s/^[[:space:]>\`]*- \[[ x]\] (${prefix}[0-9]+)([^0-9].*)?$/\1/p")"
-        [ -n "$items" ] || items="$(printf '%s\n' "$prompt" | grep -Eow "${prefix}[0-9]{2,}")"
+        [ -n "$items" ] || [ -n "$steps_only" ] || items="$(printf '%s\n' "$prompt" | grep -Eow "${prefix}[0-9]{2,}")"
         items="$(printf '%s\n' "$items" | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//')"
     else
         items="$(grep -Ev 'abandoned —|kept back —' "$repo_root/$work_file" \

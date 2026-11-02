@@ -1,7 +1,8 @@
 # Test Waves
 
 How `implement-plan-module` turns eligible RED or GREEN steps into parallel test-step agents and verifies their
-result.
+result. A rework's stub, red and move waves follow it too: there
+step ID order stands in for plan order.
 
 ## Bundling
 
@@ -9,8 +10,8 @@ Start with the eligible items for one agent type. Read the module conventions' i
 and limits. Apply the absent values in [`conventions/contract.md`](conventions/contract.md).
 
 Order eligible items by the stated preference, then plan order. Add compatible items to a bundle until the next
-one would exceed its item-count or plan-brief limit. The plan brief is the combined `plan.sh show` output. A
-single item remains whole when it exceeds a limit by itself.
+one would exceed its item-count or plan-brief limit. Count the plan brief, as the conventions define
+it, through `wc -c`, never by reading it. A single item remains whole when it exceeds a limit by itself.
 
 The preference may span source groupings. It never spans agent types or stages. Unit, integration and system
 steps therefore remain separate even where the project prefers one feature or all compatible items.
@@ -51,7 +52,7 @@ single verification.
 
 ## Ticking
 
-Tick each item as its sub-agent reports success and the wave's verification confirms it. If one reports a
-blocker, leave the item unchecked, record the blocker, and let the rest of the wave continue. The stage is
-complete only when every item is ticked or recorded as blocked. A blocked step's dependents are not spawned;
-they are recorded as blocked by that dependency.
+Tick each item as its sub-agent reports success and the wave's verification confirms it. A rework's red wave ticks
+nothing: its copy is ticked after the move wave. If one reports a blocker, leave the item unchecked, record the blocker,
+and let the rest of the wave continue. The stage is complete only when every item is ticked or recorded as blocked. A
+blocked step's dependents are not spawned; they are recorded as blocked by that dependency.

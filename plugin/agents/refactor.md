@@ -53,8 +53,9 @@ Run the module's full test suite and the architecture-enforcement test using the
 Both must be green **before any change**. If anything fails, stop immediately, change nothing, and report it.
 
 **Where the orchestrator handed you a suite run and said no file has changed since it, that run is this phase.**
-Read it and start. Whether the work was committed does not matter. Told nothing, or told the tree moved, run the
-suite yourself.
+Read it and start. Whether the work was committed does not matter. **Told that the suite runs once after you**,
+run the architecture-enforcement test alone and start. Told nothing, or told the tree moved, run the suite
+yourself.
 
 ### Phase 1 — Survey the Diff
 
@@ -89,8 +90,9 @@ Produce a short internal list of intended refactorings before you start. Skip an
 
 ### Phase 2 — Refactor in Small Steps
 
-Apply **one refactoring at a time**, re-running the affected test classes after each, and the full suite at
-sensible checkpoints. A refactoring that goes wrong is fully reverted, never left half-applied.
+Apply **one refactoring at a time**, re-running the affected test classes after each, and the full suite at sensible
+checkpoints — none where you were told the suite runs once after you. A refactoring that goes wrong is fully reverted,
+never left half-applied.
 
 - **Behavior is frozen.** Never change what any test asserts, and never change observable behavior to "improve"
   it. If you find what looks like a genuine bug, do not fix it. Record it in your report as a blocker-level

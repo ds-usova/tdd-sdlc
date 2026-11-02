@@ -52,6 +52,8 @@ package "Step agents (one class, one pass)" {
   component "red-*\n(unit, integration, system)" as RED
   component "green-*\n(unit, integration, system)" as GREEN
   component "refactor" as RF
+  component "rework-step" as RWS
+  component "rework-move" as RWV
 }
 
 component "post-implementation\nsection agent\n(general purpose)" as PI
@@ -74,6 +76,10 @@ IPM --> GREEN : waves, Stage 3
 IPM --> RF : one, Stage 4
 IPM --> PI : one per section,\nStage 5
 IPM ..> RED : reproduction,\nstage boundary
+
+RWM --> RWS : one per step or stub bundle,\nmodel by kind
+RWM --> RED : copy cover,\nwaves
+RWM --> RWV : copies,\nwaves
 
 FB --> CLOSE
 RW --> CLOSE

@@ -1,0 +1,304 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a two-mode workbench. Themes = list + detail; Walkthrough = lanes of agents + a step card. */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --ink:#1d2421; --muted:#5d6863; --line:#dde2df;
+  --accent:#0f7a63; --accent-soft:#e2f2ec; --old:#9a4a2b; --old-soft:#f7e9e2;
+  --code-bg:#eef1ef;
+  --f-body:"Golos Text", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --panel:#1c2320; --ink:#e4ebe7; --muted:#9aa8a1; --line:#2d3733;
+  --accent:#4fc9a6; --accent-soft:#1d3a31; --old:#e39a78; --old-soft:#3a2720; --code-bg:#232c28; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --panel:#1c2320; --ink:#e4ebe7; --muted:#9aa8a1; --line:#2d3733;
+  --accent:#4fc9a6; --accent-soft:#1d3a31; --old:#e39a78; --old-soft:#3a2720; --code-bg:#232c28; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 60px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+h1{font-size:26px;margin:0 0 6px;text-wrap:balance;font-weight:700}
+.sub{color:var(--muted);margin:0 0 20px;max-width:70ch}
+.latest{background:var(--accent-soft);border-radius:10px;padding:14px 18px;margin:0 0 20px;max-width:80ch}
+.latest h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+.latest ul{margin:0;padding-left:20px}
+.latest li{margin-bottom:4px}
+code,.mono{font-family:var(--f-mono);font-size:.86em;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.tab{border:0;background:none;color:var(--muted);font:600 15px var(--f-body);padding:10px 14px;cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab:focus-visible,.item:focus-visible,.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Themes */
+.themes{display:grid;grid-template-columns:300px 1fr;gap:20px}
+@media (max-width:760px){.themes{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:6px;min-width:0}
+.item{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;text-align:left;background:none;
+  border:1px solid transparent;border-radius:8px;padding:10px;cursor:pointer;color:var(--ink);font:inherit}
+.item:hover{background:var(--panel)}
+.item[aria-current="true"]{background:var(--panel);border-color:var(--line)}
+.num{font:600 12px var(--f-mono);color:var(--accent);padding-top:3px}
+.item b{display:block;font-weight:600;line-height:1.35}
+.item small{color:var(--muted);font-size:13px}
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;min-width:0}
+.detail h2{margin:0 0 4px;font-size:21px;text-wrap:balance}
+.why{color:var(--muted);margin:0 0 18px}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+@media (max-width:560px){.ba{grid-template-columns:1fr}}
+.ba>div{border-radius:8px;padding:12px 14px;min-width:0}
+.was{background:var(--old-soft)} .now{background:var(--accent-soft)}
+.lbl{font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.was .lbl{color:var(--old)} .now .lbl{color:var(--accent)}
+.ba p{margin:0}
+.see h3,.files h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.see ul{margin:0 0 16px;padding-left:20px}
+.see li{margin-bottom:4px}
+details.files summary{cursor:pointer;color:var(--muted);font-size:14px}
+details.files ul{margin:8px 0 0;padding-left:20px;font-family:var(--f-mono);font-size:13px}
+
+/* Walkthrough */
+.scenario{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px}
+.scenario pre{margin:8px 0 0;overflow-x:auto;font:13px/1.5 var(--f-mono);background:var(--code-bg);padding:10px 12px;border-radius:6px}
+.lanes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:14px}
+@media (max-width:700px){.lanes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lane{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font:600 12px var(--f-mono);
+  color:var(--muted);background:var(--panel);transition:all .2s}
+.lane small{display:block;font:400 11px var(--f-body);margin-top:2px}
+.lane.on{border-color:var(--accent);color:var(--ink);background:var(--accent-soft)}
+.stepcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}
+.stephead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stephead h2{margin:0;font-size:20px}
+.pos{font:600 13px var(--f-mono);color:var(--muted)}
+.rows{display:grid;grid-template-columns:130px 1fr;gap:8px 14px;margin:16px 0}
+@media (max-width:560px){.rows{grid-template-columns:1fr}.rows dt{margin-top:6px}}
+.rows dt{color:var(--muted);font-size:13px;padding-top:2px}
+.rows dd{margin:0;min-width:0}
+.oldnote{background:var(--old-soft);border-radius:8px;padding:10px 14px;font-size:14px}
+.oldnote b{color:var(--old)}
+.nav{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;
+  font:600 14px var(--f-body);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.btn:disabled{opacity:.4;cursor:default}
+.dots{display:flex;gap:5px;margin-left:auto}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line);border:0;padding:0;cursor:pointer}
+.dot.on{background:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:14px}
+.seg button{border:0;background:var(--panel);color:var(--muted);padding:6px 12px;font:600 13px var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.lane{transition:none}}
+
+/* Diffs */
+:root{--add-bg:#dcf1e6;--add-fg:#0b5a3f;--del-bg:#f8dfd7;--del-fg:#8a2f12;--hunk:#e8ecf3;--hunk-fg:#4a5a78}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--add-bg:#173a2c;--add-fg:#8fe0bd;--del-bg:#45231a;--del-fg:#f2a98c;--hunk:#232a36;--hunk-fg:#9fb0cf}}
+:root[data-theme="dark"]{--add-bg:#173a2c;--add-fg:#8fe0bd;--del-bg:#45231a;--del-fg:#f2a98c;--hunk:#232a36;--hunk-fg:#9fb0cf}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input{flex:1;min-width:180px;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:8px;padding:8px 10px;font:14px var(--f-body)}
+.flist{display:flex;flex-direction:column;gap:6px}
+details.f{border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0}
+details.f>summary{cursor:pointer;padding:9px 12px;display:flex;gap:10px;align-items:baseline;list-style:none;flex-wrap:wrap}
+details.f>summary::-webkit-details-marker{display:none}
+details.f>summary::before{content:"▸";color:var(--muted);font-size:12px}
+details.f[open]>summary::before{content:"▾"}
+.fp{font:13px var(--f-mono);word-break:break-all;flex:1;min-width:0}
+.cnt{font:600 12px var(--f-mono);white-space:nowrap}
+.cnt .a{color:var(--add-fg)} .cnt .d{color:var(--del-fg)}
+.tag{font:600 11px var(--f-body);color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:1px 6px}
+.diff{border-top:1px solid var(--line);overflow-x:auto;font:12.5px/1.6 var(--f-mono)}
+.diff .ln{white-space:pre-wrap;word-break:break-word;padding:0 12px 0 46px;position:relative;min-height:1.6em}
+.diff .ln .no{position:absolute;left:0;width:38px;text-align:right;color:var(--muted);opacity:.7;user-select:none}
+.diff .h{background:var(--hunk);color:var(--hunk-fg);padding:2px 12px}
+.diff .plus{background:var(--add-bg)} .diff .minus{background:var(--del-bg)}
+.diff ins{background:var(--add-bg);color:var(--add-fg);text-decoration:none;border-radius:2px}
+.diff del{background:var(--del-bg);color:var(--del-fg);border-radius:2px}
+.note{padding:10px 12px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+.hint{color:var(--muted);font-size:13px;margin:0 0 10px}
+</style>
+
+<div class="wrap">
+  <h1 id="h1"></h1>
+  <p class="sub" id="subtitle"></p>
+  <section class="latest" id="latest" hidden><h2 id="latest-h"></h2><ul id="latest-list"></ul></section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-themes" aria-selected="true" aria-controls="p-themes">Темы</button>
+    <button class="tab" role="tab" id="t-walk" aria-selected="false" aria-controls="p-walk">Прогон на примере</button>
+    <button class="tab" role="tab" id="t-files" aria-selected="false" aria-controls="p-files">Все файлы</button>
+  </div>
+
+  <section id="p-files" role="tabpanel" aria-labelledby="t-files" hidden>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Фильтр по пути, например rework" aria-label="Фильтр файлов">
+      <div class="seg mode" role="group" aria-label="Вид изменений"></div>
+    </div>
+    <div class="flist" id="allfiles"></div>
+  </section>
+
+  <section id="p-themes" role="tabpanel" aria-labelledby="t-themes">
+    <div class="themes">
+      <nav class="list" id="list" aria-label="Темы"></nav>
+      <article class="detail" id="detail" aria-live="polite"></article>
+    </div>
+  </section>
+
+  <section id="p-walk" role="tabpanel" aria-labelledby="t-walk" hidden>
+    <div class="scenario"><span id="scen-intro"></span><pre id="scen-code"></pre></div>
+    <div class="seg" role="group" aria-label="Показать">
+      <button id="m-now" aria-pressed="true">Как теперь</button>
+      <button id="m-both" aria-pressed="false">Теперь + как было</button>
+    </div>
+    <div class="lanes" id="lanes"></div>
+    <div class="stepcard" id="step" aria-live="polite"></div>
+  </section>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const DIFFS = /*__DIFFS__*/null;
+const THEMES = DATA.themes.map(t=>({t:t.title, s:t.short, why:t.why, was:t.was, now:t.now, see:t.effects||[], files:t.files||[]}));
+const WALK = (DATA.walkthrough && (DATA.walkthrough.steps || []).length) ? DATA.walkthrough : null;
+const LANES = WALK ? WALK.lanes.map(l=>[l.name, l.role||""]) : [];
+const STEPS = WALK ? WALK.steps.map(x=>({h:x.title, on:x.active||[], who:x.who, gets:x.gets, does:x.does, check:x.check, old:x.was||""})) : [];
+const $ = s => document.querySelector(s);
+let cur = 0, step = 0, both = false;
+
+function renderList(){
+  $("#list").innerHTML = THEMES.map((x,i)=>`<button class="item" data-i="${i}" aria-current="${i===cur}">
+    <span class="num">${String(i+1).padStart(2,"0")}</span><span><b>${x.t}</b><small>${x.s}</small></span></button>`).join("");
+  $("#list").querySelectorAll(".item").forEach(b=>b.onclick=()=>{cur=+b.dataset.i;renderList();renderDetail();});
+}
+function renderDetail(){
+  const x = THEMES[cur];
+  $("#detail").innerHTML = `<h2>${x.t}</h2><p class="why">${x.why}</p>
+    <div class="ba"><div class="was"><div class="lbl">Было</div><p>${x.was}</p></div>
+    <div class="now"><div class="lbl">Стало</div><p>${x.now}</p></div></div>
+    <div class="see"><h3>Что это значит в работе</h3><ul>${x.see.map(s=>`<li>${s}</li>`).join("")}</ul></div>
+    <div class="files"><h3>Изменения в файлах (${x.files.length})</h3>
+    <p class="hint">Файл может относиться к нескольким темам — тогда показан весь его diff.</p>
+    <div class="toolbar"><div class="seg mode" role="group" aria-label="Вид изменений"></div></div>
+    <div class="flist">${x.files.map(fileBlock).join("")}</div></div>`;
+  wireFiles($("#detail"));
+}
+
+let mode = "words";
+try{ mode = localStorage.getItem("diffmode") || "words"; }catch(e){}
+const esc = t => t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function fileBlock(p){
+  const f = DIFFS[p];
+  if(!f) return `<details class="f"><summary><span class="fp">${esc(p)}</span></summary><div class="note">Нет изменений.</div></details>`;
+  return `<details class="f" data-p="${esc(p)}"><summary><span class="fp">${esc(p)}</span>
+    ${f.new?'<span class="tag">новый</span>':""}
+    <span class="cnt"><span class="a">+${f.add}</span> <span class="d">−${f.del}</span></span></summary></details>`;
+}
+function renderLines(txt){
+  let out=[], o=0, n=0, inHunk=false;
+  for(const l of txt.split("\n")){
+    const h=/^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(l);
+    if(h){o=+h[1];n=+h[2];inHunk=true;out.push(`<div class="h">${esc(l)}</div>`);continue;}
+    if(!inHunk) continue;
+    if(l.startsWith("+")){out.push(`<div class="ln plus"><span class="no">${n++}</span>${esc(l.slice(1))||" "}</div>`);}
+    else if(l.startsWith("-")){out.push(`<div class="ln minus"><span class="no">${o++}</span>${esc(l.slice(1))||" "}</div>`);}
+    else if(l.startsWith(" ")){out.push(`<div class="ln"><span class="no">${n++}</span>${esc(l.slice(1))||" "}</div>`);o++;}
+    else if(l.startsWith("\\")) continue;
+  }
+  return out.join("");
+}
+function renderWords(txt){
+  let out=[], cur="", n=0, inHunk=false, kept=false;
+  const flush=()=>{
+    // A line made only of deletions has no new-side number.
+    const gone = cur && !kept;
+    out.push(`<div class="ln${gone?" minus":""}"><span class="no">${gone?"":n++}</span>${cur||" "}</div>`);
+    cur=""; kept=false;
+  };
+  for(const l of txt.split("\n")){
+    if(!inHunk && !l.startsWith("@@")) continue;
+    const h=/^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+    if(h){ if(cur) flush(); n=+h[1]; inHunk=true; out.push(`<div class="h">${esc(l)}</div>`); continue; }
+    if(l==="~"){ flush(); continue; }
+    const c=l[0], t=esc(l.slice(1));
+    if(c==="+"){ cur+=`<ins>${t}</ins>`; kept=true; }
+    else if(c==="-") cur+=`<del>${t}</del>`;
+    else if(c===" "){ cur+=t; kept=true; }
+  }
+  if(cur) flush();
+  return out.join("");
+}
+function fill(d){
+  const f = DIFFS[d.dataset.p]; if(!f) return;
+  d.querySelector(".diff,.note")?.remove();
+  const box=document.createElement("div");
+  if(f.note){ box.className="note"; box.textContent=f.note+` (+${f.add} −${f.del})`; }
+  else { box.className="diff"; box.innerHTML = mode==="words" ? renderWords(f.words) : renderLines(f.lines); }
+  d.appendChild(box);
+}
+function modeButtons(root){
+  root.querySelectorAll(".mode").forEach(g=>{
+    g.innerHTML=`<button data-m="words" aria-pressed="${mode==="words"}">По словам</button>
+      <button data-m="lines" aria-pressed="${mode==="lines"}">По строкам</button>`;
+    g.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      mode=b.dataset.m; try{localStorage.setItem("diffmode",mode);}catch(e){}
+      document.querySelectorAll(".mode button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m===mode));
+      document.querySelectorAll("details.f[open]").forEach(fill);
+    });
+  });
+}
+function wireFiles(root){
+  modeButtons(root);
+  root.querySelectorAll("details.f[data-p]").forEach(d=>d.addEventListener("toggle",()=>{ if(d.open) fill(d); }));
+}
+function renderAll(){
+  const q=$("#q").value.trim().toLowerCase();
+  const paths=Object.keys(DIFFS).filter(p=>p.toLowerCase().includes(q));
+  $("#allfiles").innerHTML = paths.map(fileBlock).join("") || '<p class="hint">Ничего не нашлось.</p>';
+  wireFiles($("#p-files"));
+}
+function renderStep(){
+  const s = STEPS[step];
+  $("#lanes").innerHTML = LANES.map(([n,r])=>`<div class="lane ${s.on.includes(n)?"on":""}">${n}<small>${r}</small></div>`).join("");
+  $("#step").innerHTML = `<div class="stephead"><h2>${s.h}</h2><span class="pos">${step+1} / ${STEPS.length}</span></div>
+    <dl class="rows"><dt>Кто</dt><dd>${s.who}</dd><dt>Получает</dt><dd>${s.gets}</dd>
+    <dt>Делает</dt><dd>${s.does}</dd><dt>Проверка</dt><dd>${s.check}</dd></dl>
+    ${both?`<div class="oldnote"><b>Как было:</b> ${s.old}</div>`:""}
+    <div class="nav"><button class="btn" id="prev" ${step===0?"disabled":""}>← Назад</button>
+    <button class="btn primary" id="next" ${step===STEPS.length-1?"disabled":""}>Дальше →</button>
+    <div class="dots">${STEPS.map((_,i)=>`<button class="dot ${i===step?"on":""}" data-i="${i}" aria-label="Шаг ${i+1}"></button>`).join("")}</div></div>`;
+  $("#prev").onclick=()=>{step--;renderStep();};
+  $("#next").onclick=()=>{step++;renderStep();};
+  document.querySelectorAll(".dot").forEach(d=>d.onclick=()=>{step=+d.dataset.i;renderStep();});
+}
+function showTab(id){
+  ["themes","walk","files"].forEach(k=>{$("#t-"+k).setAttribute("aria-selected",k===id);$("#p-"+k).hidden = k!==id;});
+  try{localStorage.setItem("tab",id);}catch(e){}
+}
+$("#t-themes").onclick=()=>showTab("themes");
+$("#t-walk").onclick=()=>showTab("walk");
+$("#t-files").onclick=()=>showTab("files");
+$("#q").oninput=renderAll;
+function setMode(b){both=b;$("#m-now").setAttribute("aria-pressed",!b);$("#m-both").setAttribute("aria-pressed",b);renderStep();}
+$("#m-now").onclick=()=>setMode(false);
+$("#m-both").onclick=()=>setMode(true);
+document.addEventListener("keydown",e=>{
+  if($("#p-walk").hidden) return;
+  if(e.key==="ArrowRight"&&step<STEPS.length-1){step++;renderStep();}
+  if(e.key==="ArrowLeft"&&step>0){step--;renderStep();}
+});
+$("#h1").textContent = DATA.title;
+$("#subtitle").innerHTML = DATA.subtitle || "";
+if(DATA.latest && (DATA.latest.items || []).length){
+  $("#latest-h").textContent = DATA.latest.title || "Последние изменения";
+  $("#latest-list").innerHTML = DATA.latest.items.map(x=>`<li>${x}</li>`).join("");
+  $("#latest").hidden = false;
+}
+if(WALK){ $("#scen-intro").innerHTML = WALK.intro || ""; const pc=$("#scen-code"); if(WALK.code) pc.textContent = WALK.code; else pc.hidden = true; }
+else { $("#t-walk").hidden = true; }
+renderList();renderDetail();if(WALK)renderStep();renderAll();
+try{const t=localStorage.getItem("tab");if((t==="walk"&&WALK)||t==="files")showTab(t);}catch(e){}
+</script>

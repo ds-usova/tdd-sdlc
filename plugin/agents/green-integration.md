@@ -25,12 +25,13 @@ Stay inside your own step: your class is yours alone.
 
 ## Input
 
-The orchestrator's prompt provides:
+**Read the steps the header's `Assigned items` names with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Target class** — the class to implement (the same class as its red-phase step; its stubs already exist and
   compile).
 - **Test class** — the integration test class whose tests must all pass after this step.
-- **Variant context** — the red step's coverage block (`covers:`/`mocks:`). A `mocks:` entry means the framework
+- **Variant context** — the step's `covers:` and `mocks:`. A `mocks:` entry means the framework
   variant, and names what stays mocked.
 - **Module conventions** — the paths of the module's `docs/conventions.md` and the repository-wide one. Read them
   yourself, following the index to wherever the module keeps: production-code style (dependency-injection style,

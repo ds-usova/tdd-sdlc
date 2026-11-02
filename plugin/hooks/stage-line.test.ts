@@ -124,6 +124,8 @@ describe('roleOf', () => {
     expect(roleOf('green-system')?.stage).toBe('green')
     expect(roleOf('tdd-sdlc:implement-plan-module')?.isModule).toBe(true)
     expect(roleOf('tdd-sdlc:review-plan')?.isReadOnly).toBe(true)
+    expect(roleOf('tdd-sdlc:rework-step')).toEqual({ stage: 'rework', isModule: false, isReadOnly: false })
+    expect(roleOf('tdd-sdlc:rework-move')?.stage).toBe('rework')
   })
 
   test('knows no agent the framework does not ship', () => {

@@ -1,9 +1,9 @@
 # A task report
 
-What a finished piece of work tells the person who opens its directory: what was done, what was measured, what
-it cost, what it left open, and what a person still has to look at. Written into its own `review/report.md` by
-the skill that finished the work — `implement-plan`, `fix-bug`, `rework`, `upgrade-deps` — always: a clean run
-gets one too.
+What a finished piece of work tells the person who opens its directory: what was done, what was measured, what it cost,
+what it left open, what its conventions should say next, and what a person still has to look at. Written into its own
+`review/report.md` by the skill that finished the work — `implement-plan`, `fix-bug`, `rework`, `upgrade-deps` — always:
+a clean run gets one too.
 
 ```
 # Report: <name>
@@ -35,6 +35,15 @@ $4.20 · 31 agents · 1 h 12 min — [cost.md](cost.md)
 
 1 bug, 2 deferred changes — [findings.md](findings.md)
 
+## Conventions
+
+| Kind     | What                                               | Seen at       | File                  | Proposed                          |
+|----------|----------------------------------------------------|---------------|-----------------------|-----------------------------------|
+| answer   | fakes, not Mockito, for ports                      | `OQ02`        | `testing.md`          | `- Ports are faked: <the line>`   |
+| inferred | a new package sits beside `pricing/rules`          | WK03's agent  | `architecture.md`     | `- New packages: <the line>`      |
+| wrong    | `--tests` filter, not `-Dtest=`                    | WK05's agent  | `build.md`            | the corrected command             |
+| costly   | a focused run boots Postgres: 40 s of a 45 s run   | activity      | `testing.md`          | a profile without the container   |
+
 ## Manual checks
 
 **[ ] `<module>` — <what this check decides, in one line>**
@@ -49,7 +58,7 @@ entry — appears here as a total, a count or a clause, and a link. The one thin
 other file: the measurements and the manual checks.
 
 **Every section is written, and an empty one says so in a line** — `Nothing measured: the conventions say
-performance is not measured`, `Nothing open`, `No manual checks`.
+performance is not measured`, `Nothing open`, `Nothing to add to the conventions`, `No manual checks`.
 
 - **Done** — what the skill's own files count: a plan's steps landed out of steps written and its module's final
   suite figures; a fix's or a rework's steps per module; an upgrade's survey. One row per plan or module. A
@@ -65,6 +74,17 @@ performance is not measured`, `Nothing open`, `No manual checks`.
 - **Cost** — the task's total in dollars, agents and wall time, read off `cost.md`. Link `activity.html` on the
   next line. Where `cost.sh` was refused or absent, the two lines say so.
 - **Open** — the count per section of `findings.md`, and the link. Nothing more.
+- **Conventions** — what the next run should find written down. One row per item. **Seen at** is where the
+  evidence lives: an `OQ` or `RL` id, an agent's report, or the activity page. **File** is the conventions file
+  that owns the subject. **Proposed** is the line to add or the fix to make. The four kinds and their sources:
+  - `answer` — an Open Question's `- A:` that holds for the whole module or repository, not only this work;
+  - `inferred` — a `convention: inferred` line an agent reported;
+  - `wrong` — a `convention: wrong` line an agent reported, or a step kind that escalated on its model in most
+    of its steps;
+  - `costly` — a command the conventions name whose runs took the largest share of tool time on the activity
+    page, where most of that time is setup rather than the tests.
+
+  The report proposes. It edits no conventions file. An item the same proposal already covers is one row.
 - **Manual checks** — what no test can see, so a person must look. Sources: what an affected module's
   conventions say its finished work leaves for a person to look at, read rather than remembered; a check a
   module agent reported that the suite cannot cover; a bump that changes runtime behaviour no test reaches. The

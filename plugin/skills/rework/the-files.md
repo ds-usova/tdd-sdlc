@@ -31,7 +31,7 @@ and not resumed.
 **Format:** 2
 **Affected Modules:** `module-a`
 **Source:** <one line — a backlog entry's id, a file, or the request>
-**Baseline:** <the commit the suite was green at>
+**Baseline:** <the SHA of the commit the suite was green at>
 
 ## The fix
 
@@ -115,4 +115,5 @@ none. A rework keeps no **Attempts** and no **Review Findings**.
 **Write the tables from the checklist, never the checklist from the tables.** They are written once at Phase 1;
 a step re-classified in Phase 2 edits both. Ticks live in the checklist only. **Nothing in a steps file is
 history**: what a run wrote into it is a tick, `abandoned — <why>` on a header, a corrected `survives:`, a
-widened `files:`, and an Open Question — each of the last three with an `RL` entry in the log saying so.
+widened `files:`, an added `needs:`, and an Open Question — each of the last four with an `RL` entry in the
+log saying so.

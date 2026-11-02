@@ -50,6 +50,14 @@ A run stops when either is missing. A few facts are the team's call rather than 
 one is asked once and the answer is offered for the conventions. It continues on the documented default for every
 other absent fact.
 
+- **Every report proposes what the conventions should say next**
+  - **Rule:** agents report each decision they inferred from neighbouring code and each convention that did not
+    hold. `report.md`'s **Conventions** section turns those, general Open Question answers, and costly commands
+    into proposed lines. It edits no conventions file.
+  - **Why:** a blocking gap is asked mid-run, but its answer stayed in one work file and was asked again. A
+    non-blocking gap was filled by guessing and left no trace.
+  - **Trade-off:** one more report line per agent, and a section the person has to read.
+
 ---
 
 ## Files are the contract between steps
@@ -375,6 +383,43 @@ File format numbers and their changes live in
   - **Why:** in real runs most of the findings were code facts: missing methods, wrong test types, covered
     scenarios. Reading the code for them on the deciding model cost $14–16 a run.
   - **Trade-off:** the two agents run in sequence, and both read the plan.
+
+- **A rework runs its whole suite twice: baseline and close**
+  - **Rule:** a step runs its own classes. Shared test infrastructure adds the classes that use it. A build
+    setting adds a full compile. The refactor round starts without its own baseline run.
+  - **Why:** in reworks 208 and 209 almost every step edited a fixture or a build setting, so every step ran the
+    whole suite.
+  - **Trade-off:** a break outside the named classes surfaces at the close. Per-step commits make it a bisect.
+  - **Escape:** a step whose reach cannot be named carries `checkpoint:`, and the suite runs after it.
+
+- **A rework step runs on the model its kind needs**
+  - **Rule:** `rework-module` spawns an agent per step, on the tier its kind has in that agent's table. The
+    mechanical kinds run on the cheapest model. A `model:` line overrides the kind.
+  - **Why:** one agent applying a large rework kept the executing model and a growing context for every
+    mechanical edit.
+  - **Trade-off:** a spawn per step. A cheap model that fails costs a re-delegation before escalation.
+
+- **A move into a new class is a copy, then a switch**
+  - **Rule:** a `stabilize` step stubs the class, in a wave with the other stubs. Red agents write its cover against the
+    stub. A `rework-move` agent copies the source lines in, in a wave with the other copies. One `switch` at a time
+    makes the old class delegate.
+  - **Why:** the old class keeps running until its switch, so the risk sits in one small step `frozen:` proves.
+    Copies touch disjoint new files, so they run in parallel. Tests written after a move are shaped by the body.
+  - **Not a green agent:** green writes logic to pass tests. A move must carry the body unrewritten.
+  - **Check:** `rework.sh moved` finds every source line at the Baseline commit. Each cover test fails against
+    the stub and passes after the copy. That pair replaces mutation, so a copy is never mutated.
+  - **Bundled:** stubs and copies bundle as test steps do, copies from one source file first. Each is small,
+    and an agent's fixed reading costs more than it. Five stubs were five agents in a row.
+  - **Trade-off:** two kinds where one `extract` was. `extract` stays for a move into a class that exists.
+  - **Across modules:** a step needs only `shared/steps.md`. Module agents run at once and never read each
+    other's files, so a split across modules is two reworks.
+
+- **A step agent reads its own steps**
+  - **Rule:** an orchestrator puts the step IDs on a `Steps:` line and names the work file. The agent reads the
+    steps with the script's `show`. The hook assigns only the IDs on that line.
+  - **Why:** a pasted step passed through the orchestrator twice: read into its context, then written out again
+    as output, the dearest tokens.
+  - **Trade-off:** one more script call in each agent.
 
 - **Focused small changes**
   - **Rule:** a small change runs focused tests and commits alone.

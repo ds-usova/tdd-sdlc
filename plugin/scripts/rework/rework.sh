@@ -29,6 +29,7 @@ Usage:
   <plugin>/scripts/rework/rework.sh tick     <ID>... [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh block    <ID> <note> [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh validate [--file <rework> | <rework directory>] [--log <log>]
+  <plugin>/scripts/rework/rework.sh moved    <ID> [--file <rework>]
 
 Commands:
   status    Done/total, the IDs still open, and the IDs abandoned.
@@ -43,6 +44,9 @@ Commands:
             fenced block that never closes, a missing log, a Run Log or an Attempts section or a B
             or A entry in the steps file, and a B entry outside the log's Run Log or numbered below
             the one before it.
+  moved     For a copy step: whether every line its "from:" names, at rework.md's Baseline commit,
+            appears in order in its "files:" as they stand. Indentation and blank lines are ignored.
+            Prints each line that does not.
 
 --file defaults to the single rework.md in flight under docs/. A <module>/steps.md, and an
 archived rework under docs/implemented/, are addressed by passing --file explicitly, or by a path
@@ -258,6 +262,81 @@ cmd_tick() {
     echo "ticked: $ticked"
 }
 
+# The rework.md whose header holds the Baseline commit: the file itself, or the one above a
+# <module>/steps.md or shared/steps.md.
+baseline_commit() {
+    # A module's steps file sits at any depth under the rework's directory, so rework.md is looked for upward.
+    local dir top="$rework_file"
+    if [ "$(basename "$top")" != rework.md ]; then
+        dir="$(dirname "$top")"
+        while [ ! -f "$dir/rework.md" ] && [ "$dir" != "$repo_root" ] && [ "$dir" != "$(dirname "$dir")" ]; do
+            dir="$(dirname "$dir")"
+        done
+        top="$dir/rework.md"
+    fi
+    [ -f "$top" ] || die "no rework.md above $rework_file to read the Baseline from" 3
+    # The first hex word after the label: "commit abc123" names abc123, not "commit".
+    sed -n 's/^\*\*Baseline:\*\*//p' "$top" | head -1 | tr -d '`' | grep -Eow '[0-9a-f]{6,40}' | head -1
+}
+
+# A copy step's body is checked against its source, not trusted. Each source line, trimmed, has to
+# appear in the files in the same order; a line rewritten on the way does not. Lines the copy added
+# around them - a declaration, an import - are not looked at. Each from: line is checked on its own.
+cmd_moved() {
+    local id="${1:-}" block kind froms from src range commit files f status=0
+    [ -n "$id" ] && [ "$#" -eq 1 ] || die "moved takes one step ID"
+    block="$(cmd_show "$id" | tr -d '\r')"
+    kind="$(printf '%s\n' "$block" | head -1 | awk -F ' · ' '{ print $2 }' | tr -d ' ')"
+    [ "$kind" = copy ] || die "$id is not a copy step" 1
+    froms="$(printf '%s\n' "$block" | sed -n 's/^[[:space:]]*- from:[[:space:]]*//p')"
+    [ -n "$froms" ] || die "$id names no from: line" 1
+    commit="$(baseline_commit)" || exit $?
+    [ -n "$commit" ] || die "rework.md names no **Baseline:** commit" 3
+    files="$(printf '%s\n' "$block" | awk '
+        /^[ \t]+- files:/ { on = 1; next }
+        on && /^[ \t]+- [A-Za-z-]+:/ { on = 0 }
+        on && /^[ \t]+- / { sub(/^[ \t]+- /, ""); gsub(/`/, ""); print }')"
+    [ -n "$files" ] || die "$id names no files" 1
+
+    local source target
+    target=""
+    while IFS= read -r f; do
+        [ -f "$repo_root/$f" ] || die "no such file: $f" 3
+        target="$target$(cat "$repo_root/$f")"$'\n'
+    done <<< "$files"
+
+    while IFS= read -r from; do
+        src="$(printf '%s' "${from%%·*}" | tr -d '`' | sed 's/[[:space:]]*$//')"
+        range="$(printf '%s' "${from##*·}" | tr -d ' ')"
+        case "$from" in *·*) ;; *) range="" ;; esac
+        printf '%s' "$range" | grep -Eq '^[0-9]+-[0-9]+$' || die "$id: from: $from names no line range" 1
+        source="$(git -C "$repo_root" show "$commit:$src" 2>/dev/null)" \
+            || die "$src is not in the Baseline commit $commit" 3
+        moved_range || status=1
+    done <<< "$froms"
+    return "$status"
+}
+
+moved_range() {
+    printf '%s\n' "$target" | awk -v first="${range%-*}" -v last="${range#*-}" -v id="$id" -v src="$src" '
+        function norm(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
+        NR == FNR { s = norm($0); if (s != "") have[++n] = s; next }
+        { lines = FNR }
+        FNR >= first && FNR <= last {
+            s = norm($0); if (s == "") next
+            total++
+            for (k = at + 1; k <= n && have[k] != s; k++) ;
+            if (k <= n) { at = k } else { missing++; print "  " src ":" FNR ": " s }
+        }
+        END {
+            if (last + 0 > lines) {
+                print id ": " src " has " (lines + 0) " lines at the Baseline, and the range ends at " last; exit 1
+            }
+            if (missing) { print id ": " missing " of " total " lines not found in order"; exit 1 }
+            print id ": all " total " lines of " src " " first "-" last " found in order"
+        }' - <(printf '%s\n' "$source")
+}
+
 cmd_block() {
     local id="${1:-}" note="${2:-}"
     [ -n "$id" ] && [ -n "$note" ] || die "block needs a step ID and a note"
@@ -324,7 +403,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$command" in
-    status|show|tick|block|validate) ;;
+    status|show|tick|block|validate|moved) ;;
     --help|-h) usage; exit 0 ;;
     *) die "unknown command '$command' (try --help)" ;;
 esac
@@ -364,4 +443,5 @@ case "$command" in
     tick)     assert_read_whole; cmd_tick ${args[@]+"${args[@]}"} ;;
     block)    assert_read_whole; cmd_block ${args[@]+"${args[@]}"} ;;
     validate) validate_one ;;
+    moved)    assert_read_whole; cmd_moved ${args[@]+"${args[@]}"} ;;
 esac

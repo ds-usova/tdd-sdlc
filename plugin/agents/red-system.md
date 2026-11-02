@@ -23,7 +23,8 @@ Stay inside your own step: your test class and its test data files are yours alo
 
 ## Input
 
-The orchestrator's prompt provides:
+**Unless the header's `Assigned items` is `none`, read those steps with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Test class** — the system test class to create or extend.
 - **Entry point** (`covers:`) — either `<HTTP_METHOD> <path>` for an HTTP entry, or `<Class>.<method>()` naming a

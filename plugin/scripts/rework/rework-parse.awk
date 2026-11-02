@@ -53,6 +53,13 @@ function a(word) {
 function close_step() {
     flush_awaiting()
     cur = ""
+    listing = ""
+}
+
+# A path as a steps file writes it, without its backticks.
+function bare(p) {
+    gsub(/`/, "", p)
+    return trim(p)
 }
 
 # The file's own name, for a message about what sits in it.
@@ -98,17 +105,23 @@ BEGIN {
     lists_below["test-files"] = 1
 
     # Every labelled line a step may carry, and the kinds that take it. "*" means any kind.
-    takes["files"]      = "inline extract pin stabilize"
+    takes["files"]      = "inline extract pin stabilize copy switch"
     takes["test-files"] = "*"
-    takes["runs"]       = "inline"
-    takes["frozen"]     = "extract"
-    takes["cover"]      = "extract"
+    takes["runs"]       = "*"
+    takes["frozen"]     = "extract switch"
+    takes["cover"]      = "extract copy"
+    takes["from"]       = "copy"
     takes["survives"]   = "tests"
     takes["measures"]   = "tests"
     takes["proves"]     = "pin"
     takes["disables"]   = "stabilize"
     takes["needs"]      = "*"
     takes["docs"]       = "*"
+    takes["model"]      = "*"
+    takes["checkpoint"] = "*"
+
+    # The model tiers a "model:" line may name.
+    tiers = " mechanical executing deciding "
 
     # What each kind cannot be written without. A pin edits a check or a setting, so it owes one of
     # "files:"/"test-files:" rather than either in particular; that pair is checked in END.
@@ -117,8 +130,10 @@ BEGIN {
     requires["tests"]     = "test-files survives"
     requires["pin"]       = "proves"
     requires["stabilize"] = "files"
+    requires["copy"]      = "files from cover needs"
+    requires["switch"]    = "files frozen needs"
 
-    kinds = " inline extract tests pin stabilize "
+    kinds = " inline extract tests pin stabilize copy switch "
 }
 
 # A checkout with CRLF endings otherwise leaves a carriage return on the end of every line: a fence
@@ -295,6 +310,7 @@ fileidx != 1 && /^-[ \t]+\[[ xX]\][ \t]+/ { next }
     step_done[id] = ticked
     step_abandoned[id] = abandoned
     cur = id
+    listing = ""
     next
 }
 
@@ -329,13 +345,51 @@ cur != "" && /^[ \t]+-[ \t]+[A-Za-z-]+:/ {
         }
     }
     seen[cur "\t" name] = 1
+    # What each step edits, so a copy can be checked against every step before it.
+    listing = (name == "files" && value == "") ? cur : ""
+    if (name == "files" && value != "") {
+        edits[cur "\t" bare(value)] = 1
+    }
 
     if (name == "survives" && index(value, SEP) == 0) {
         problem(FILENAME ":" FNR ": " cur "'s \"survives:\" names no tier - put what it runs against after a " SEP)
     }
+    # A from line is the source file and its line range at the Baseline commit.
+    if (name == "from" && value != "" && !match(value, SEP " *[0-9]+-[0-9]+ *$")) {
+        problem(FILENAME ":" FNR ": " cur "'s \"from:\" names no line range - write `<path>` " SEP " <first>-<last>")
+    } else if (name == "from" && value != "") {
+        range = value
+        sub(/.*\xc2\xb7 */, "", range)
+        split(range, ends, "-")
+        if (ends[1] + 0 > ends[2] + 0) {
+            problem(FILENAME ":" FNR ": " cur "'s \"from:\" range ends before it starts")
+        }
+        src = value
+        sub(/ *\xc2\xb7.*/, "", src)
+        from_paths[cur] = from_paths[cur] "\t" bare(src)
+    }
+    # A copy's cover test is written by a red agent before the copy, so the copy's boundary has to hold it.
+    if (name == "cover" && value != "none") {
+        covered[cur] = 1
+    }
+    if (name == "model" && value != "" && index(tiers, " " value " ") == 0) {
+        problem(FILENAME ":" FNR ": " cur "'s \"model:\" is not one of mechanical, executing, deciding")
+    }
     # A step in another steps file is named with that file - "shared/steps.md · WK01" - and cannot be
     # resolved from here, so only the bare IDs are held to this file. A value merely mentioning a
     # path names no step.
+    # Module agents run at once, so a step can wait only on shared/steps.md, which runs before them.
+    if (name == "needs") {
+        rest = value
+        while (match(rest, /[^ ,;`]*\.md`? *\xc2\xb7 *[A-Za-z]+[0-9]+/)) {
+            path = substr(rest, RSTART, RLENGTH)
+            sub(/`? *\xc2\xb7.*/, "", path)
+            if (path != "shared/steps.md" && path !~ /\/shared\/steps\.md$/) {
+                problem(FILENAME ":" FNR ": " cur "'s \"needs:\" names " path " - only shared/steps.md may be needed")
+            }
+            rest = substr(rest, RSTART + RLENGTH)
+        }
+    }
     if (name == "needs" || name == "disables") {
         rest = value
         gsub(/[^ ,;]*\.md[^ ]* *\xc2\xb7 *[A-Za-z]+[0-9]+/, "", rest)
@@ -348,6 +402,12 @@ cur != "" && /^[ \t]+-[ \t]+[A-Za-z-]+:/ {
 }
 
 #     - `path/to/A`
+listing != "" && /^[ \t]+-[ \t]+[^ \t]/ {
+    item = trim($0)
+    sub(/^-[ \t]+/, "", item)
+    edits[listing "\t" bare(item)] = 1
+}
+
 awaiting != "" && /^[ \t]+-[ \t]+[^ \t]/ {
     awaiting = ""
     end_line[cur] = FNR
@@ -402,8 +462,29 @@ END {
                 problem(ARGV[1] ":" start_line[id] ": " id " is " a(k) " step and owes \"" need[j] ":\"")
             }
         }
+        if (k == "copy" && (id in covered) && !((id "\ttest-files") in seen)) {
+            problem(ARGV[1] ":" start_line[id] ": " id " is a copy step with a cover and owes \"test-files:\"")
+        }
         if (k == "pin" && !((id "\tfiles") in seen) && !((id "\ttest-files") in seen)) {
             problem(ARGV[1] ":" start_line[id] ": " id " is a pin step and owes \"files:\" or \"test-files:\"")
+        }
+    }
+
+    # A copy reads its source as the Baseline wrote it, so no step before the copy may edit that file.
+    for (i = 1; i <= step_count; i++) {
+        id = order[i]
+        n = split(from_paths[id], srcs, "\t")
+        for (j = 2; j <= n; j++) {
+            if ((id "\t" srcs[j]) in edits) {
+                problem(ARGV[1] ":" start_line[id] ": " id " copies from " srcs[j] \
+                        " into the same file - a copy fills a new class")
+            }
+            for (e = 1; e < i; e++) {
+                if ((order[e] "\t" srcs[j]) in edits) {
+                    problem(ARGV[1] ":" start_line[order[e]] ": " order[e] " edits " srcs[j] ", which " id \
+                            " copies from - edit it after the copy")
+                }
+            }
         }
     }
 

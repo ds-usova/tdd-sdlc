@@ -5,13 +5,18 @@ marking a step done or blocked, and whether the file's grammar and its log's hol
 
 ## Why it exists
 
-A rework's step format is decided by its kind. Five kinds, and each owes some labelled lines and may not carry
+A rework's step format is decided by its kind. Seven kinds, and each owes some labelled lines and may not carry
 others: an `extract` owes `frozen:` and `cover:`, a `tests` step owes `survives:` and may not name a production
 file at all. Every one of those mistakes is silent — a stray `frozen:` on a `tests` step does nothing, and a
 missing `proves:` turns a `pin` into a claim nobody checked.
 
 The second reason is addressing. A step handed to a sub-agent has to arrive as the file wrote it, not as a
 prompt remembered it. `show` is what makes that possible.
+
+The third reason is a copy. A `copy` step promises the body arrives unrewritten, and an agent saying so is not evidence.
+`moved` reads the source at the Baseline commit, where no later step can have touched it, and checks each line is still
+there. It does not look at lines the copy added around them, such as a declaration or an import. A line rewritten on the
+way is what it catches.
 
 There is no scheduling command. Steps run in ID order, and `needs:` only says which earlier work a run depends
 on, so there is nothing for a `next` to compute.
@@ -45,8 +50,13 @@ Run it with bash, from anywhere inside the project:
 |                     | reported as `already ticked: <ID>` and left as it is.                                      |
 | `block <ID> <note>` | Leave the step open; record the note as the next `RL` entry of the log's **Run Log**.       |
 | `validate`          | See [What `validate` checks](#what-validate-checks).                                       |
+| `moved <ID>`        | For a `copy` step: whether every line each `from:` names, at `rework.md`'s **Baseline:**   |
+|                     | commit, appears in order in its `files:`. Each `from:` is checked on its own. Indentation, |
+|                     | blank lines and added lines are ignored. Prints each line missing, or a range past the     |
+|                     | source's end, and exits 1.                                                                 |
 
-Exit codes: **0** done, **1** no such step or `validate` found problems, **2** bad usage.
+Exit codes: **0** done, **1** no such step or `validate` found problems, **2** bad usage, **3** `moved` could not check:
+no Baseline commit, or a path missing from it or from the tree.
 
 `--file <rework>` names the file, and is accepted on every subcommand, as is a path given positionally —
 `status docs/7-x/module-a/steps.md`. Without one, the single `rework.md` in flight under `docs/` is used. A
@@ -96,14 +106,21 @@ label line is empty by design. Every other label keeps its value on its own line
 | A value left empty, `TBD`, `—`, or still in `<angle brackets>`   | a step agent given no instruction                     |
 | A `files:` or `test-files:` with no bullet under it              | a boundary that names nothing                         |
 | A `survives:` with nothing after the middot                      | a scenario that never said what it was proven against |
+| A `model:` naming no tier                                        | a step spawned on a model nobody configured           |
+| A `from:` with no line range after the middot                    | a copy nothing can check against its source           |
+| A `copy` with a `cover:` and no `test-files:`                    | a cover test written outside the step's commit        |
+| A `from:` range whose last line comes before its first           | a copy checked against nothing                        |
+| A `needs:` naming any steps file but `shared/steps.md`           | a step waiting on a module agent running beside it    |
+| A step before a `copy` that edits the copy's `from:` file        | a copy checked against lines no longer at Baseline    |
+| A `copy` whose `files:` names its own `from:` file               | a copy `moved` passes with nothing copied             |
 | A bare `needs:` or `disables:` ID nothing in the file defines    | a reference to a step that was renumbered or dropped  |
 | An Open Question whose `- A:` is empty                           | a run about to start on a decision nobody made        |
 | A fenced block that never closes                                 | a file read as half of itself                         |
 | No `<stem>-log.md` beside the file                               | a run with nowhere to record against                  |
-| A `Run Log`, `Attempts`, `RL` or `AT` entry in the steps file      | the old shape — the log owns those                    |
-| An `RL` entry outside the log's `Run Log`                          | a record `block` cannot number after                  |
-| An `RL` entry numbered below the entry above it                    | a record inserted where it did not happen             |
-| An `RL` entry with no `(<ID>)`, or naming a step nothing defines   | a record about nothing in the steps file              |
+| A `Run Log`, `Attempts`, `RL` or `AT` entry in the steps file    | the old shape — the log owns those                    |
+| An `RL` entry outside the log's `Run Log`                        | a record `block` cannot number after                  |
+| An `RL` entry numbered below the entry above it                  | a record inserted where it did not happen             |
+| An `RL` entry with no `(<ID>)`, or naming a step nothing defines | a record about nothing in the steps file              |
 
 **A duplicate ID's own block is not judged.** The second `WK01` is reported and its lines are skipped, since
 attributing them to an ID that already means something else would report the same step twice. Fix the ID and run

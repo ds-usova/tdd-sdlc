@@ -32,8 +32,10 @@ modules genuinely commit differently, answers here.
 Which model each kind of delegated work runs on. Naming none means everything runs on the session's own model.
 
 - Deciding work — `<model>`: `<what counts — e.g. planning, plan review, the refactor pass over a finished diff>`
-- Executing work — `<model>`: `<what counts — e.g. stabilization, the plan fact check, and every red- and
-  green-phase step agent>`
+- Executing work — `<model>`: `<what counts — e.g. stabilization, the plan fact check, every red- and
+  green-phase step agent, and the module agents that run them>`
+- Mechanical work — `<model>`: `<what counts — e.g. the rework steps whose kind is mechanical; or "the
+  executing model">`
 - Everything else: the session's model.
 
 ## Parallelism
@@ -56,15 +58,16 @@ from a file another agent is writing.
 
 ## Implementation Bundles
 
-How `implement-plan` combines compatible RED or GREEN plan items into one implementation agent.
+How `implement-plan` combines compatible RED or GREEN plan items into one implementation agent, and how `rework`
+combines its copies and their cover tests.
 
 - Prefer items from the same: `<the project's useful boundary — e.g. feature, component, source grouping, test
   type, plan order, or "all compatible items">`
 - Max plan items per implementation agent: `<number or "unlimited">`
 - Max plan brief characters per implementation agent: `<number or "unlimited">`
 
-The plan brief is the combined `plan.sh show` output for the assigned items. The limit does not include files or
-tool results the agent reads later.
+The plan brief is the combined `show` output for the assigned items, which the agent reads first. The limit does
+not include any other file or tool result.
 
 ## Follow-Up Work in a Plan
 

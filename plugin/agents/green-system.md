@@ -23,7 +23,8 @@ you modify.
 
 ## Input
 
-The orchestrator's prompt provides:
+**Read the steps the header's `Assigned items` names with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Test class** — the system test class that must become fully green.
 - **Entry point** (`covers:`) — either `<HTTP_METHOD> <path>` for an HTTP entry, or `<Class>.<method>()` naming a

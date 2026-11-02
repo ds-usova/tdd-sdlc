@@ -16,7 +16,8 @@ Stay inside your own step: your target class is yours alone.
 
 ## Input
 
-The orchestrator's prompt provides:
+**Read the steps the header's `Assigned items` names with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Target class** — the production class to implement (the same class as its red-phase step; its stubs already
   exist and compile).

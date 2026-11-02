@@ -160,7 +160,7 @@ answer written in Phase 2.
 3. **What happens inside an agent is its own** — its steps, its ticks, its log's attempts and run-log
    entries. Never edit a file an agent owns while it runs.
 
-**A step reaches an agent as `upgrade.sh show <ID> --file <steps>`**, never as a prompt retelling it.
+**An agent reads its steps itself**, as [`agent-assignments.md`](../../templates/agent-assignments.md) says.
 
 **A migration that cannot be finished is kept back, not forced.** After three failed attempts on one change the
 agent returns, and the change is escalated once

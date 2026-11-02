@@ -13,8 +13,8 @@ files and stop. Uncommitted work elsewhere is left alone.
 Full build and full suite of every affected module, with its own commands. **A whole-suite run that already
 answers for this commit is read, not repeated.**
 
-- **Green**: record the commit and, per module, the total and skipped counts. Each module agent gets its
-  module's figures.
+- **Green**: record the commit and, per module, the total and skipped counts. Each module agent gets its module's
+  figures where its skill hands them down.
 - **Anything red**: **A red baseline**, below.
 
 ## A red baseline

@@ -1,0 +1,345 @@
+{
+ "title": "Реворк: что поменялось",
+ "subtitle": "Незакоммиченные правки плагина, разложенные по девяти темам: «было → стало» и сами изменения в файлах. Во второй вкладке те же изменения в работе, на одном примере.",
+ "themes": [
+  {
+   "title": "Агент на каждый шаг",
+   "short": "rework-module стал оркестратором",
+   "why": "Один агент делал весь реворк на дорогой модели, и контекст рос с каждым шагом.",
+   "was": "rework-module сам применял все шаги подряд, на модели сессии.",
+   "now": "rework-module только раздаёт шаги. На каждый шаг запускает новый агент rework-step и сам проверяет результат.",
+   "effects": [
+    "Модель зависит от вида шага: inline, tests, stabilize, copy — дешёвая; extract, pin, switch — исполняющая. Строка <code>model:</code> в шаге переопределяет.",
+    "После шага оркестратор проверяет: модуль собирается, классы шага зелёные, файлы из <code>frozen:</code> не тронуты.",
+    "Если шаг упал из-за другого шага, которого нет в его <code>needs:</code>, агент откатывает правки и возвращает blocked. Оркестратор дописывает <code>needs:</code> и запускает шаг снова, когда тот шаг готов. Попыткой это не считается."
+   ],
+   "files": [
+    "plugin/agents/rework-module.md",
+    "plugin/agents/rework-step.md",
+    "plugin/skills/rework/SKILL.md",
+    "plugin/templates/conventions/contract.md",
+    "plugin/templates/sub-agents.md",
+    "plugin/skills/rework/the-files.md"
+   ]
+  },
+  {
+   "title": "Перенос в новый класс",
+   "short": "copy + switch вместо extract",
+   "why": "Тесты, написанные после переноса, подстраивались под перенесённый код.",
+   "was": "Шаг extract переносил тело в новый класс. Тесты на новый класс писались уже после переноса.",
+   "now": "Четыре шага: заглушка → красные тесты против заглушки → копия строк без переписывания → switch, который заставляет старый класс делегировать.",
+   "effects": [
+    "Старый класс работает до своего switch. Риск собран в одном маленьком шаге, его проверяет <code>frozen:</code>.",
+    "Новый агент rework-move копирует строки из <code>from:</code> и ничего не переписывает.",
+    "Скрипт <code>rework.sh moved</code> проверяет, что каждая строка из <code>from:</code> на коммите Baseline нашлась в новом классе.",
+    "Если тест на заглушке и должен проходить (например, «ничего не возвращает»), красный агент помечает его как ожидаемо проходящий, и оркестратор записывает это в лог, а не гоняет агента по кругу.",
+    "Заблокированная копия откатывается целиком: и тесты, и файл обратно к заглушке.",
+    "Заглушки, красные тесты и копии идут волнами, параллельно.",
+    "extract остался для переноса в класс, который уже существует."
+   ],
+   "files": [
+    "plugin/skills/rework/step-format.md",
+    "plugin/skills/rework/applying-a-step.md",
+    "plugin/agents/rework-move.md",
+    "plugin/agents/rework-module.md",
+    "plugin/scripts/rework/rework.sh",
+    "plugin/scripts/rework/rework-parse.awk",
+    "plugin/scripts/rework/README.md",
+    "plugin/agents/red-unit.md",
+    "plugin/agents/red-integration.md",
+    "plugin/agents/red-system.md",
+    "plugin/templates/test-waves.md",
+    "docs/strategy.md"
+   ]
+  },
+  {
+   "title": "Меньше полных прогонов",
+   "short": "весь набор — дважды за реворк",
+   "why": "В реворках 208 и 209 почти каждый шаг гонял весь набор тестов.",
+   "was": "Шаг, задевший фикстуру или настройку сборки, запускал весь набор тестов.",
+   "now": "Шаг гоняет только свои классы. Весь набор запускается дважды: в начале (Baseline) и в конце.",
+   "effects": [
+    "Общая тестовая инфраструктура добавляет к прогону классы, которые её используют.",
+    "Шаг, чей охват не назвать, получает строку <code>checkpoint:</code> — после него запускается весь набор.",
+    "Поломку вне названных классов покажет финальный прогон; коммиты по шагам позволяют найти её через bisect."
+   ],
+   "files": [
+    "plugin/skills/rework/applying-a-step.md",
+    "plugin/templates/baseline.md",
+    "plugin/templates/resuming.md",
+    "plugin/skills/small-change/which-tests-run.md",
+    "plugin/agents/refactor.md",
+    "docs/strategy.md"
+   ]
+  },
+  {
+   "title": "Агенты сами читают шаги",
+   "short": "строка Steps: вместо вставленного текста",
+   "why": "Текст шага проходил через оркестратора дважды: при чтении и при записи промпта — а вывод самый дорогой.",
+   "was": "Оркестратор вызывал <code>show</code> и вставлял текст шага в промпт агента.",
+   "now": "Оркестратор пишет в промпте строку <code>Steps: WK02</code>. Агент сам вызывает <code>show</code>.",
+   "effects": [
+    "Хук берёт ID только из строки <code>Steps:</code>. Упоминание других шагов в тексте промпта больше не приписывает их агенту.",
+    "Красный агент в реворке без строки <code>Steps:</code> получает <code>none</code>: бриф воспроизведения не путается с шагом.",
+    "Строку можно написать и жирной: <code>**Steps:**</code>.",
+    "Касается implement-plan-module и rework-module — только они запускают агентов на шаги.",
+    "Лимит размера брифа считается через <code>wc -c</code>, без чтения текста."
+   ],
+   "files": [
+    "plugin/templates/agent-assignments.md",
+    "plugin/agents/implement-plan-module.md",
+    "plugin/agents/rework-module.md",
+    "plugin/agents/red-unit.md",
+    "plugin/agents/red-integration.md",
+    "plugin/agents/red-system.md",
+    "plugin/agents/green-unit.md",
+    "plugin/agents/green-integration.md",
+    "plugin/agents/green-system.md",
+    "plugin/agents/stabilize.md",
+    "plugin/scripts/hooks/validate-agent-assignment.sh",
+    "tests/cases/hooks.sh",
+    "plugin/templates/conventions/agent.md",
+    "plugin/templates/test-waves.md",
+    "plugin/skills/upgrade-deps/SKILL.md",
+    "docs/strategy.md"
+   ]
+  },
+  {
+   "title": "Модель оркестраторов",
+   "short": "исполняющий уровень, а не модель сессии",
+   "why": "Ни одно правило не называло модель модульных агентов, и они наследовали модель сессии.",
+   "was": "rework-module и implement-plan-module работали на модели сессии — обычно Opus.",
+   "now": "Модульные агенты и конвейеры запускаются на исполняющем уровне из соглашений.",
+   "effects": [
+    "Следующий шаг: прогнать оба оркестратора на Sonnet и посмотреть, не путаются ли они в передаче шагов и эскалациях."
+   ],
+   "files": [
+    "plugin/templates/sub-agents.md",
+    "plugin/templates/conventions/agent.md"
+   ]
+  },
+  {
+   "title": "Соглашения в отчёте",
+   "short": "строки convention: inferred / wrong",
+   "why": "Когда агент угадывал соглашение или находил его неверным, это терялось.",
+   "was": "Догадки агента о соглашениях нигде не собирались.",
+   "now": "Агент пишет строку <code>convention: inferred</code> или <code>convention: wrong</code>. Оркестратор пересылает их, а в отчёте есть раздел Conventions.",
+   "effects": [
+    "После прогона видно, какие пункты соглашений стоит дописать или поправить."
+   ],
+   "files": [
+    "plugin/templates/report.md",
+    "plugin/agents/rework-module.md",
+    "plugin/templates/sub-agents.md"
+   ]
+  },
+  {
+   "title": "Видимость прогона",
+   "short": "страница активности и полоска статуса",
+   "why": "Шаги реворка не отличались на странице активности и в полоске статуса.",
+   "was": "Страница активности не знала фазу шагов реворка. Полоска статуса не узнавала новых агентов.",
+   "now": "На странице активности есть фаза «Rework steps». Полоска показывает rework-step и rework-move как 🔧 rework.",
+   "effects": [
+    "Повторы и возвраты по фазам читаются как <code>rework steps ×1</code>.",
+    "Появились эталонные тесты страницы для потоков implement-plan и rework.",
+    "Схема агентов перерисована."
+   ],
+   "files": [
+    "plugin/scripts/cost/activity-template.html",
+    "plugin/scripts/cost/README.md",
+    "plugin/hooks/stage-line.ts",
+    "plugin/hooks/stage-line.test.ts",
+    "tests/cases/activity.sh",
+    "tests/cases/cost.sh",
+    "tests/tools/activity-render.js",
+    "tests/fixtures/activity/README.md",
+    "tests/fixtures/cost/activity.golden.html",
+    "docs/diagrams/agents.puml",
+    "docs/diagrams/agents.svg",
+    "docs/agents.md"
+   ]
+  },
+  {
+   "title": "Защитные проверки",
+   "short": "по итогам шести ревью",
+   "why": "Ревью нашли места, где шаг мог пройти неверно и никто бы не заметил.",
+   "was": "Ошибки в файле шагов всплывали только во время применения.",
+   "now": "Скрипт и хук ловят их заранее, тесты это проверяют.",
+   "effects": [
+    "<code>validate</code> требует у copy строки <code>needs:</code> и <code>test-files:</code>, ловит перевёрнутый диапазон и <code>needs:</code> в чужой модуль.",
+    "<code>validate</code> не пропустит шаг, который до копии меняет её исходный файл: копия читала бы уже не те строки.",
+    "<code>validate</code> не пропустит копию в собственный исходный файл: <code>moved</code> такую бы пропустил.",
+    "<code>moved</code> возвращает код 3, когда проверить нельзя: нет Baseline или файла.",
+    "Хук отличает реворк от апгрейда по файлу задачи, а не по слову в промпте.",
+    "Новый тест <code>agents.sh</code> проверяет frontmatter каждого агента: одна лишняя кавычка ломала агента целиком."
+   ],
+   "files": [
+    "plugin/scripts/rework/rework.sh",
+    "plugin/scripts/rework/rework-parse.awk",
+    "tests/cases/rework.sh",
+    "tests/cases/agents.sh",
+    "tests/fixtures/rework/README.md",
+    "tests/fixtures/rework/bad/model-unknown/docs/3-widget/mod/steps.md",
+    "tests/fixtures/rework/good/docs/3-widget/mod/steps.md",
+    "plugin/scripts/hooks/validate-agent-assignment.sh",
+    "tests/cases/hooks.sh"
+   ]
+  },
+  {
+   "title": "Показ изменений",
+   "short": "скилл presenting-changes",
+   "why": "Отчёты по файлам было трудно читать.",
+   "was": "Изменения описывались текстом, списком файлов.",
+   "now": "Скилл собирает эту страницу: темы, diff по словам, пример. Только для этого репозитория, в плагин не входит.",
+   "effects": [
+    "Скажи «покажи изменения» или вызови <code>/presenting-changes</code>.",
+    "С <code>--base &lt;коммит&gt;</code> показывает изменения от этого коммита."
+   ],
+   "files": [
+    ".claude/skills/presenting-changes/SKILL.md",
+    ".claude/skills/presenting-changes/build.py",
+    ".claude/skills/presenting-changes/example.json",
+    ".claude/skills/presenting-changes/page.html"
+   ]
+  }
+ ],
+ "walkthrough": {
+  "intro": "<b>Пример:</b> вынести расчёт цены из <code>OrderService</code> в новый класс <code>PriceCalculator</code>. Скилл <code>rework</code> пишет такой файл шагов:",
+  "code": "- [ ] WK01 · stabilize · stub PriceCalculator\n- [ ] WK02 · copy · расчёт цены в PriceCalculator\n  - from: `src/OrderService.java` · 120-188\n  - cover: `PriceCalculatorTest` · given скидка 10% / when price / then 90\n  - needs: WK01\n- [ ] WK03 · switch · OrderService делегирует PriceCalculator\n  - frozen: `OrderServiceTest`\n  - needs: WK02",
+  "lanes": [
+   {
+    "name": "rework",
+    "role": "скилл"
+   },
+   {
+    "name": "rework-module",
+    "role": "оркестратор"
+   },
+   {
+    "name": "rework-step",
+    "role": "шаг"
+   },
+   {
+    "name": "red-unit",
+    "role": "красные тесты"
+   },
+   {
+    "name": "rework-move",
+    "role": "копия"
+   },
+   {
+    "name": "rework.sh",
+    "role": "скрипт"
+   }
+  ],
+  "steps": [
+   {
+    "title": "Подготовка",
+    "active": [
+     "rework",
+     "rework.sh"
+    ],
+    "who": "Скилл rework в основной сессии",
+    "gets": "Код и запрос пользователя",
+    "does": "Пишет <code>rework.md</code> и файл шагов, гоняет <code>rework.sh validate</code>, ждёт одобрения. Запускает весь набор тестов и записывает коммит Baseline.",
+    "check": "Набор зелёный — иначе реворк не начинается.",
+    "was": "Так же, только полный набор потом гонялся почти после каждого шага."
+   },
+   {
+    "title": "Запуск оркестратора",
+    "active": [
+     "rework",
+     "rework-module"
+    ],
+    "who": "rework-module, исполняющая модель",
+    "gets": "Путь к файлу шагов",
+    "does": "Читает статус и решает порядок: WK01 нужен для WK02, WK02 — для WK03.",
+    "check": "—",
+    "was": "rework-module на модели сессии сам применял все шаги."
+   },
+   {
+    "title": "Волна заглушек",
+    "active": [
+     "rework-module",
+     "rework-step",
+     "rework.sh"
+    ],
+    "who": "rework-step, дешёвая модель",
+    "gets": "<code>Steps: WK01</code> и путь к файлу",
+    "does": "Сам читает шаг через <code>rework.sh show WK01</code>. Создаёт пустой <code>PriceCalculator</code>, который собирается.",
+    "check": "Оркестратор: модуль собирается. Тик WK01, коммит.",
+    "was": "Заглушек не было: extract сразу переносил тело."
+   },
+   {
+    "title": "Красная волна",
+    "active": [
+     "rework-module",
+     "red-unit",
+     "rework.sh"
+    ],
+    "who": "red-unit",
+    "gets": "<code>Steps: WK02</code>, путь к <code>rework.md</code>",
+    "does": "Читает шаг copy. Пишет <code>PriceCalculatorTest</code> по строкам <code>cover:</code>. Ожидания берёт из того, что код делает на Baseline, — не из спеки.",
+    "check": "Тесты компилируются и падают против заглушки. Ничего не тикается.",
+    "was": "Тесты на новый класс писались после переноса и подстраивались под него."
+   },
+   {
+    "title": "Волна копий",
+    "active": [
+     "rework-module",
+     "rework-move",
+     "rework.sh"
+    ],
+    "who": "rework-move, дешёвая модель",
+    "gets": "<code>Steps: WK02</code>, отчёт красной волны",
+    "does": "Копирует строки 120–188 из <code>OrderService</code> в <code>PriceCalculator</code> без переписывания. Добавлять можно только импорты и объявления.",
+    "check": "<code>PriceCalculatorTest</code> зелёный, и <code>rework.sh moved WK02</code> нашёл каждую строку. Тик WK02, коммит.",
+    "was": "Агент переносил и переписывал за один раз; проверить, что логика не поменялась, было нечем."
+   },
+   {
+    "title": "Switch",
+    "active": [
+     "rework-module",
+     "rework-step",
+     "rework.sh"
+    ],
+    "who": "rework-step, исполняющая модель",
+    "gets": "<code>Steps: WK03</code>",
+    "does": "<code>OrderService</code> начинает вызывать <code>PriceCalculator</code>, старые строки уходят.",
+    "check": "<code>OrderServiceTest</code> из <code>frozen:</code> не изменён и зелёный. Тик WK03, коммит.",
+    "was": "Отдельного переключения не было: старый класс менялся вместе с переносом."
+   },
+   {
+    "title": "Закрытие",
+    "active": [
+     "rework",
+     "rework-module"
+    ],
+    "who": "rework-module, затем скилл",
+    "gets": "—",
+    "does": "Весь набор тестов второй раз, refactor, отчёт. Строки <code>convention:</code> от агентов попадают в раздел Conventions.",
+    "check": "Набор зелёный — реворк закончен.",
+    "was": "Отчёт не собирал догадки агентов о соглашениях."
+   }
+  ]
+ },
+ "skip": {
+  "docs/diagrams/agents.svg": "Перерисованная SVG-схема, diff не читается.",
+  "tests/fixtures/activity/implement-plan/page.golden.txt": "Сгенерированный эталон страницы.",
+  "tests/fixtures/activity/rework/page.golden.txt": "Сгенерированный эталон страницы.",
+  "tests/fixtures/activity/rework/data.json": "Данные для эталона.",
+  "tests/fixtures/activity/implement-plan/data.json": "Данные для эталона."
+ },
+ "latest": {
+  "title": "Последний раунд: шестое ревью и финальный вердикт",
+  "items": [
+   "Красный агент в реворке берёт шаги только из строки <code>Steps:</code>. Без неё — <code>none</code>, поэтому бриф воспроизведения больше не получает чужой шаг.",
+   "Статуса «waiting» больше нет. Шаг, упавший из-за шага вне его <code>needs:</code>, возвращает blocked; оркестратор дописывает <code>needs:</code> и запускает снова — это не попытка.",
+   "Тест, который на заглушке и должен проходить, записывается в лог как ожидаемо проходящий, а не перезапускается по кругу.",
+   "Заблокированная копия откатывается целиком: тесты и файл — к заглушке.",
+   "<code>validate</code> не пропускает шаг, меняющий исходник копии до неё, и копию в собственный исходный файл.",
+   "Хук понимает и жирную строку <code>**Steps:**</code>.",
+   "Тесты стоимости не виснут: они медленные (~10 мин) и до этой серии. Ускорение записано в план."
+  ]
+ }
+}

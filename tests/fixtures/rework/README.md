@@ -15,6 +15,7 @@ copies `good/` again and overlays one of them.
 | `needs-names-nothing` | WK03 has `needs: WK77`, which no step defines                               | validate reports the unknown dependency     |
 | `frozen-placeholder`  | WK01 has `frozen: TBD`                                                      | validate reports the placeholder value      |
 | `files-on-tests-step` | WK02, a tests step, carries a `files:` list                                 | validate reports the line the kind refuses  |
+| `model-unknown`       | WK01 has `model: cheap`, which names no tier                                | validate reports the unknown model tier     |
 | `unanswered-oq01`     | OQ01's `A:` line is empty                                                   | validate reports the open question          |
 | `missing-log`         | `mod/orphan.md` is a sound steps file with no `mod/orphan-log.md` beside it | validate reports the missing log's path     |
 | `unclosed-fence`      | a ``` line opens before `## Open Questions` and never closes                | status refuses the file and says why        |

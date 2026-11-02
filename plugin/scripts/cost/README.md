@@ -41,19 +41,19 @@ page is left as it was.
 ## Activity page
 
 `activity.html` is self-contained. Open it directly from disk. The header gives the work time, the implementation
-time from the first stabilization, red, green or refactor agent to the last, the idle time, the agent and
+time from the first stabilization, red, green, rework step or refactor agent to the last, the idle time, the agent and
 wave counts and the agent cost. Hovering the time axis names the clock time under the pointer. The theme button
 cycles system, light and dark; the browser keeps the choice where it can. A term with a dotted underline explains
 itself on hover or focus; the template's `glossary` holds every explanation.
 
-**Tabs** appear when the task ran more than one module. A module is the plan of a pipeline agent. The first tab is
-the whole task. Each other tab is one module. It holds each pipeline agent on that plan and every agent below it,
-at any depth. A stabilization, red, green or refactor agent outside every pipeline joins a module only when its own plan
-is that module's. Every other agent belongs to no module; only the whole task shows it. A module is named by its
-plan's directory under the task, `shared` for the seam's plan. Two modules with the same directory name are
-named by their plan paths. A module tab recomputes the header, **Worth a look** and every section from its own
-agents, on the whole run's time axis. On the whole task, an agent row names its module and a pipeline row is
-named by it. The panel names an agent's plan. A task of one module shows no tabs and names no module.
+**Tabs** appear when the task ran more than one module. A module is the plan of a pipeline agent. The first tab is the
+whole task. Each other tab is one module. It holds each pipeline agent on that plan and every agent below it, at any
+depth. A stabilization, red, green, rework step or refactor agent outside every pipeline joins a module only when its
+own plan is that module's. Every other agent belongs to no module; only the whole task shows it. A module is named by
+its plan's directory under the task, `shared` for the seam's plan. Two modules with the same directory name are named by
+their plan paths. A module tab recomputes the header, **Worth a look** and every section from its own agents, on the
+whole run's time axis. On the whole task, an agent row names its module and a pipeline row is named by it. The panel
+names an agent's plan. A task of one module shows no tabs and names no module.
 
 **Worth a look** lists what these fixed rules find. A rule that finds nothing adds no line.
 
@@ -69,10 +69,10 @@ named by it. The panel names an agent's plan. A task of one module shows no tabs
 A tie goes to the earlier start. Below the header are the sections that follow.
 
 **Timeline** has one row per phase, in run order: main session, design, plan, pipeline agents, stabilization, red,
-green, refactor, other agents. The agent type decides the phase. Open a phase to see its agents. Red and green open
-into unit, integration and system first. A stabilization, red, green or refactor row draws its waves and the
-orchestrator's own tool calls and model turns inside the phase. A wave is the agents one orchestrator launched in
-one phase with at most 60 seconds between launches. Main session and pipeline rows draw only their own work;
+green, rework steps, refactor, other agents. The agent type decides the phase. Open a phase to see its agents. Red and
+green open into unit, integration and system first. A stabilization, red, green, rework step or refactor row draws its
+waves and the orchestrator's own tool calls and model turns inside the phase. A wave is the agents one orchestrator
+launched in one phase with at most 60 seconds between launches. Main session and pipeline rows draw only their own work;
 delegation is left out.
 
 **Returns to an earlier phase** lists every plan item a returning agent took, most returns first. A returning

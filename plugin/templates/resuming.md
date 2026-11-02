@@ -14,22 +14,23 @@ where the log keeps one, and every `RL` entry in its `## Run Log`. **Nothing an 
 
 The original `**Baseline:**` stands. On disk, these are the run working, not a reason to stop:
 
-| On disk                                    | Because                                                    |
-|--------------------------------------------|------------------------------------------------------------|
-| tests disabled by a `stabilize` step       | the step named in `disables:` that clears them has not run |
-| uncommitted edits under the step in flight | the run was stopped inside it                              |
-| a version moved by a ticked step           | that is the step's work, committed or not by the policy    |
+| On disk                                     | Because                                                    |
+|---------------------------------------------|------------------------------------------------------------|
+| tests disabled by a `stabilize` step        | the step named in `disables:` that clears them has not run |
+| uncommitted edits under the steps in flight | the run was stopped inside them                            |
+| uncommitted edits under ticked steps        | the run commits nothing                                    |
+| a version moved by a ticked step            | that is the step's work, committed or not by the policy    |
 
 Uncommitted work anywhere else, and anything red no step accounts for, stops the resume and is reported.
 
 ## Where to pick up
 
-| The files say                              | Do                                                                                                                                    |
-|--------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| steps are open and nothing is blocked      | revert what is uncommitted under the first unticked step (the script's `status` names it), continue at the apply phase from that step |
-| a step failed three times, or is abandoned | the plan is what needs work: as [`sub-agents.md`](sub-agents.md), **A blocked return**, says                                          |
-| an Open Question is unanswered             | ask it now, write the answer in, then continue                                                                                        |
-| every step is ticked                       | continue at the finish phase — its closing gates ran nowhere yet                                                                      |
+| The files say                              | Do                                                                                                                                                                                                                                                           |
+|--------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| steps are open and nothing is blocked      | where the run commits per step, revert what is uncommitted under every unticked step; where it commits nothing, revert nothing. Continue at the apply phase from the first unticked step (the script's `status` names it); its agent finds what is half done |
+| a step failed three times, or is abandoned | the plan is what needs work: as [`sub-agents.md`](sub-agents.md), **A blocked return**, says                                                                                                                                                                 |
+| an Open Question is unanswered             | ask it now, write the answer in, then continue                                                                                                                                                                                                               |
+| every step is ticked                       | continue at the finish phase — its closing gates ran nowhere yet                                                                                                                                                                                             |
 
 **The revert belongs to the skill, never to an agent**, and happens before any agent is spawned. Attempt and `RL`
 numbers continue from where each log stopped; nothing is renumbered.

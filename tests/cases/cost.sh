@@ -218,6 +218,8 @@ phases="$(awk '/^      function phaseOf\(/,/^      }$/' "$R/scripts/cost/activit
 check_no_match "every shipped agent falls into a named phase" '=other$|Error' "$phases"
 check_match "a red step agent falls into red" '^tdd-sdlc:red-unit=red$' "$phases"
 check_match "a green step agent falls into green" '^tdd-sdlc:green-system=green$' "$phases"
+check_match "a rework step agent falls into rework steps" '^tdd-sdlc:rework-step=step$' "$phases"
+check_match "a rework module agent is a pipeline" '^tdd-sdlc:rework-module=pipeline$' "$phases"
 hash1="$(git hash-object "$HTML")"
 report_offline > /dev/null
 hash2="$(git hash-object "$HTML")"

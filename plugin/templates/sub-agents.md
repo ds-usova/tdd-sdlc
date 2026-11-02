@@ -39,9 +39,10 @@ tool, how many questions one call takes, and how a question takes several answer
 
 ## Spawn rules
 
-**Every spawn passes `model`**, from the module conventions — the executing model for step work and the plan fact
-check, the deciding model for planning, review and the refactor pass. Only a module whose conventions name no
-model falls back to the default.
+**Every spawn passes `model`**, from the module conventions — the executing model for step work, the plan fact check and
+the module agents and pipelines that orchestrate them, the deciding model for planning, review and the refactor pass,
+the mechanical model where the spawning agent's instructions or a work file name that tier. Only a module whose
+conventions name no model falls back to the default, as [`conventions/contract.md`](conventions/contract.md) gives it.
 
 **Every spawning level caps how many run at once**, by what the conventions say about the cap. Where they
 state no cap: four step agents at once within a module, and two module-level agents — pipelines, module agents
@@ -49,8 +50,8 @@ state no cap: four step agents at once within a module, and two module-level age
 
 **Point a sub-agent at the rule; do not restate it.** A rule the repository writes down is passed as the file that
 owns it, named so the agent reads it there — never as a remembered version. The same for counts and inventories
-drawn from the tree: read, never recall. A prompt carries the agent's own context — its target, its scenarios,
-what it may not touch — and pointers for everything else.
+drawn from the tree: read, never recall. A prompt carries the agent's own context — its step IDs, what it may
+not touch — and pointers for everything else.
 
 **A message is a resume, not a conversation.** An orchestrator sends one when it wants the agent's own context
 kept — a fix to work it just reported. It never sends one to ask a question the agent should have put in its
@@ -76,8 +77,8 @@ Log as an `RL` note without `Resolved:`: the step, the model, the cause.
 **The escalated agent's exhausted budget is the block.** `block` the step with every attempt line as the
 reason, six at most. Nothing is tried after that.
 
-This applies to every step agent and the stabilization agent in a pipeline, and to the module agents of a fix,
-a rework and an upgrade. A module agent's **Attempts** section is the log the escalated agent reads.
+This applies to every step agent, a pipeline's or a rework's, and the stabilization agent in a pipeline, and to the
+module agents of a fix and an upgrade. A module agent's **Attempts** section is the log the escalated agent reads.
 
 ## A blocked return
 
@@ -102,6 +103,16 @@ pass over the data>`. Never soften one into a finding.
 
 **A defect is reported as a case with the exact call**, in the shape [`reproducing.md`](reproducing.md)
 gives. The orchestrator turns it into a test; the reporting agent does not.
+
+**What the conventions did not tell you is a list of its own**, one line each:
+
+- `convention: inferred — <the decision> — <the file you took it from>`, for a decision you made from
+  neighbouring code because no conventions file states it;
+- `convention: wrong — <the rule or command as written> — <what worked instead>`, for a convention that did not
+  hold.
+
+**An orchestrator carries every `convention:` line its agents reported into its own report**, unchanged, beside
+its own.
 
 **The report is the only channel back.** End the turn with a short, structured report the orchestrator can act
 on. Never send the orchestrator a message; anything you would have asked goes in the report as a blocker. A

@@ -37,8 +37,7 @@ instead of the value. Still too many: skip step 2.
 ## When to run the whole suite
 
 **You changed shared test code: run the whole suite.** Shared test code is a base test class, a test data builder,
-a fixture, or anything else the testing conventions list as shared. This is the shared test infrastructure rule of
-[`rework/applying-a-step.md`](../rework/applying-a-step.md), **What A Step Runs**.
+a fixture, or anything else the testing conventions list as shared.
 
 ## What this misses
 

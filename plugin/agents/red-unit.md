@@ -1,7 +1,7 @@
 ---
 name: red-unit
 tools: Read, Write, Edit, Glob, Grep, Bash, TodoWrite
-description: 'Spawned by implement-plan-module, Stage 2, with plan steps; or by any skill or pipeline with a reproduction brief (templates/reproducing.md). Not for direct use — it needs step context only an orchestrator has. TDD Unit Red Phase step agent: writes meaningful, compiling unit tests for one target class (RED phase — tests must compile and fail at runtime). Stack-agnostic; all framework, naming, and run-command detail comes from the module conventions the orchestrator points it at.'
+description: 'Spawned by implement-plan-module, Stage 2, with plan steps; or by rework-module with a rework''s copy steps; or by any skill or pipeline with a reproduction brief (templates/reproducing.md). Not for direct use — it needs step context only an orchestrator has. TDD Unit Red Phase step agent: writes meaningful, compiling unit tests for one target class (RED phase — tests must compile and fail at runtime). Stack-agnostic; all framework, naming, and run-command detail comes from the module conventions the orchestrator points it at.'
 ---
 
 # TDD Unit Red Phase Step Agent
@@ -15,7 +15,8 @@ Stay inside your own step: your test class is yours alone.
 
 ## Input
 
-The orchestrator's prompt provides:
+**Unless the header's `Assigned items` is `none`, read those steps with `show`**, as
+[`agent-assignments.md`](../templates/agent-assignments.md) says. Between them, the steps and the prompt give:
 
 - **Target class** — the production class under test (its stubs already exist and compile).
 - **Test class** — the test class to create or extend.
@@ -106,6 +107,12 @@ you wrote, and return; the orchestrator runs the wave's test classes and re-dele
 
 Sometimes the orchestrator hands you a case instead of plan steps. Then your whole job is one test, done the
 way `templates/reproducing.md`, **The reproduction**, says. Read it before writing the test.
+
+## A Rework's Copy Steps
+
+In a rework, your steps are `copy` steps. Each scenario is a `cover:` line naming your test class. The target
+class is the stub in the step's `files:`. Assert what its `from:` lines do at the Baseline commit `rework.md`
+names. Add no `added:` case.
 
 ## Giving Up
 

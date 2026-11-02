@@ -1,0 +1,628 @@
+# title
+  "12-split-pricing"
+# theme
+  "Theme: system"
+# facts
+  div
+    dt.term "Work" tip="Work | Time when anything ran: a session turn, a tool call or an agent. | Every moment when nothing ran is left out."
+    dd "1h 04m"
+  div
+    dt.term "Implementation" tip="Implementation | From the first stabilization, red, green, rework step or refactor agent | to the last. Only time when something ran counts."
+    dd "58m 30s"
+  div
+    dt.term "Idle" tip="Idle | Time between the first and the last activity when nothing ran. | A module tab counts only that module's agents. | Waiting for your answer or for a resume counts as idle. | A stretch over five minutes also shrinks to 45 seconds on the scale."
+    dd "1m 30s"
+  div
+    dt.term "Agents" tip="Agents | Sub-agents launched for this task, or for the module in view."
+    dd "10"
+  div
+    dt.term "Waves" tip="Wave | The agents one orchestrator launched in one phase, | with at most 60 seconds between launches."
+    dd "9"
+  div
+    dt.term "Agent cost" tip="Agent cost | What the sub-agents would cost at API rates. The main session is not included. | A * means some agent has no price."
+    dd "$2.36"
+# worth-list
+  span.worth-kind "Longest phase"
+  span.worth-subject
+    button.inline-link "Rework steps"
+  span.worth-numbers "46m · 71% of work"
+  span.worth-note
+  span.worth-kind "Longest in rework steps"
+  span.worth-subject
+    button.inline-link "Rework step · WK05"
+  span.worth-numbers "7m"
+  span.worth-note
+  span.worth-kind
+    span.term "Escalation" tip="Escalation | The same step handed again to the same agent type on a larger model: | an earlier agent of the same orchestrator had exactly the same items."
+  span.worth-subject
+    button.inline-link "Rework step · WK05"
+  span.worth-numbers "7m · $0.62"
+  span.worth-note "Sonnet 5 → Opus 5, 2 attempts before"
+  span.worth-kind
+    span.term "Retries" tip="Retry | The same step handed again to the same agent type on the same or a smaller model: | an earlier agent of the same orchestrator had exactly the same items."
+  span.worth-subject "1"
+  span.worth-numbers "6m · $0.17"
+  span.worth-note "rework steps ×1"
+  span.worth-kind
+    span.term "Repeated command" tip="Repeated shell commands | The same Bash or PowerShell command, character for character, | run more than once anywhere in the task."
+  span.worth-subject
+    code.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+  span.worth-numbers "5m 20s"
+  span.worth-note "6 runs"
+# gantt
+  div.row.axis
+    div.axis-corner
+      span "UTC+02:00"
+      span.col.col-model
+        span.term "Model" tip="Model | The model the agent ran on. | "mixed" when the row's agents used more than one."
+      span.col.col-time
+        span.term "Time" tip="Time | A phase: from its first agent's start to its last agent's end, | counting only time when something ran. | An agent: its running time. Main session and pipeline agents: their own work only."
+      span.col.col-tools
+        span.term "Tools" tip="Tools | Time when at least one tool call of the row was running. | Parallel calls count once here."
+      span.col.col-cost
+        span.term "Cost" tip="Cost | The agents' cost at API rates."
+    div.track
+      div.lane
+        span.axis-cursor [hidden]
+        span.tick
+          span "12:00"
+        span.tick
+          span "12:10"
+        span.tick
+          span "12:20"
+        span.tick
+          span "12:30"
+        span.tick
+          span "12:40"
+        span.tick
+          span "12:50"
+        span.tick
+          span "13:00"
+        span.escalate-mark tip="Escalated to Opus 5 | Rework step · WK05 | 12:40:00, after 2 attempts on Sonnet 5"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Main session"
+          span.meta
+            span.term "own work, delegation left out" tip="Own work | The row's own tool calls and model turns. | Time spent waiting for its sub-agents is left out."
+        span.col.col-model
+        span.col.col-time "5m 30s"
+        span.col.col-tools "1m"
+        span.col.col-cost
+    div.track
+      div.lane
+        span.bar.orch.solo.model tip="Model turn | 4m · 12:00:00 → 12:04:00"
+        span.bar.orch.solo.model tip="Model turn | 30s · 12:58:30 → 12:59:00"
+        span.bar.orch.solo tip="Bash | 1m · 13:05:00 → 13:06:00 | ./gradlew test"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "session s1"
+          span.col.col-model
+          span.col.col-time "5m 30s"
+          span.col.col-tools "1m"
+          span.col.col-cost
+      div.track
+        div.lane
+          span.bar.orch.solo.model tip="Model turn | 4m · 12:00:00 → 12:04:00"
+          span.bar.orch.solo.model tip="Model turn | 30s · 12:58:30 → 12:59:00"
+          span.bar.orch.solo tip="Bash | 1m · 13:05:00 → 13:06:00 | ./gradlew test"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Pipeline agents"
+          span.meta
+            span.term "own work, delegation left out" tip="Own work | The row's own tool calls and model turns. | Time spent waiting for its sub-agents is left out."
+        span.col.col-model
+        span.col.col-time "3m 20s"
+        span.col.col-tools "3m 20s"
+        span.col.col-cost "$0.62"
+    div.track
+      div.lane
+        span.bar.orch.solo tip="Bash | 40s · 12:09:10 → 12:09:50 | ./gradlew compileTestJava"
+        span.bar.orch.solo tip="Bash | 40s · 12:18:10 → 12:18:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+        span.bar.orch.solo tip="Bash | 40s · 12:25:10 → 12:25:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+        span.bar.orch.solo tip="Bash | 40s · 12:47:10 → 12:47:50 | ./gradlew test --tests PricingTest"
+        span.bar.orch.solo tip="Bash | 40s · 12:52:10 → 12:52:50 | ./gradlew test --tests PricingTest"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "rework-module · WK01 WK02 WK03 WK04 +2"
+          span.col.col-model "Sonnet"
+          span.col.col-time "3m 20s"
+          span.col.col-tools "3m 20s"
+          span.col.col-cost "$0.62"
+      div.track
+        div.lane
+          span.bar.orch.solo tip="Bash | 40s · 12:09:10 → 12:09:50 | ./gradlew compileTestJava"
+          span.bar.orch.solo tip="Bash | 40s · 12:18:10 → 12:18:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+          span.bar.orch.solo tip="Bash | 40s · 12:25:10 → 12:25:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+          span.bar.orch.solo tip="Bash | 40s · 12:47:10 → 12:47:50 | ./gradlew test --tests PricingTest"
+          span.bar.orch.solo tip="Bash | 40s · 12:52:10 → 12:52:50 | ./gradlew test --tests PricingTest"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Red"
+          span.meta
+            span.term "8% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 1 agent"
+            "· 1 wave"
+        span.col.col-model "Sonnet"
+        span.col.col-time "5m"
+        span.col.col-tools "1m"
+        span.col.col-cost "$0.15"
+    div.track
+      div.lane
+        span.bar.wave tip="Red · wave 1 | 1 agent · 5m | 12:13:00 → 12:18:00"
+        span.wave-label "W1 · 1"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.name
+              span.swatch
+              span.name-main "Unit red"
+            span.meta "1 agent"
+          span.col.col-model "Sonnet"
+          span.col.col-time "5m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.15"
+      div.track
+        div.lane
+          span.bar.cover tip="Unit red | 5m · 12:13:00 → 12:18:00"
+    div.children [hidden]
+      div.row
+        div.label
+          button.label-button
+            span.label-head
+              span.swatch
+              span.name
+                span.name-main "WK03 WK04"
+            span.col.col-model "Sonnet"
+            span.col.col-time "5m"
+            span.col.col-tools "1m"
+            span.col.col-cost "$0.15"
+        div.track
+          div.lane
+            span.bar.span tip="Unit red · WK03 WK04 | 5m · 12:13:00 → 12:18:00 | tools 1m"
+            span.bar.call.tool tip="Bash | 1m · 12:17:00 → 12:18:00 | ./gradlew compileTestJava"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Rework steps"
+          span.meta
+            span.term "71% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 7 agents"
+            "· 7 waves"
+        span.col.col-model "mixed"
+        span.col.col-time "46m"
+        span.col.col-tools "7m"
+        span.col.col-cost "$1.11"
+    div.track
+      div.lane
+        span.bar.wave tip="Rework steps · wave 1 | 1 agent · 3m | 12:06:00 → 12:09:00"
+        span.wave-label "W1 · 1"
+        span.bar.wave tip="Rework steps · wave 2 | 1 agent · 2m | 12:10:00 → 12:12:00"
+        span.wave-label "W2 · 1"
+        span.bar.wave tip="Rework steps · wave 3 | 1 agent · 6m | 12:19:00 → 12:25:00"
+        span.wave-label "W3 · 1"
+        span.bar.wave tip="Rework steps · wave 4 | 1 agent · 6m | 12:26:00 → 12:32:00"
+        span.wave-label "W4 · 1"
+        span.bar.wave tip="Rework steps · wave 5 | 1 agent · 6m | 12:33:00 → 12:39:00"
+        span.wave-label "W5 · 1"
+        span.bar.wave tip="Rework steps · wave 6 | 1 agent · 7m | 12:40:00 → 12:47:00"
+        span.wave-label "W6 · 1"
+        span.bar.wave tip="Rework steps · wave 7 | 1 agent · 3m | 12:49:00 → 12:52:00"
+        span.wave-label "W7 · 1"
+        span.bar.orch tip="Bash | 40s · 12:09:10 → 12:09:50 | ./gradlew compileTestJava"
+        span.bar.orch tip="Bash | 40s · 12:18:10 → 12:18:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+        span.bar.orch tip="Bash | 40s · 12:25:10 → 12:25:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+        span.bar.orch tip="Bash | 40s · 12:47:10 → 12:47:50 | ./gradlew test --tests PricingTest"
+  div.children [hidden]
+    div.row.orchestrator
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "Orchestrator"
+            span.meta "4 tool calls"
+          span.col.col-model
+          span.col.col-time "2m 40s"
+          span.col.col-tools "2m 40s"
+          span.col.col-cost
+      div.track
+        div.lane
+          span.bar.orch.solo tip="Bash | 40s · 12:09:10 → 12:09:50 | ./gradlew compileTestJava"
+          span.bar.orch.solo tip="Bash | 40s · 12:18:10 → 12:18:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+          span.bar.orch.solo tip="Bash | 40s · 12:25:10 → 12:25:50 | ./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+          span.bar.orch.solo tip="Bash | 40s · 12:47:10 → 12:47:50 | ./gradlew test --tests PricingTest"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK01"
+          span.col.col-model "Haiku"
+          span.col.col-time "3m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.02"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK01 | 3m · 12:06:00 → 12:09:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:08:00 → 12:09:00 | ./gradlew compileTestJava"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK02"
+          span.col.col-model "Haiku"
+          span.col.col-time "2m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.02"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK02 | 2m · 12:10:00 → 12:12:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:11:00 → 12:12:00 | ./gradlew compileTestJava"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK03 WK04"
+          span.col.col-model "Haiku"
+          span.col.col-time "6m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.06"
+      div.track
+        div.lane
+          span.bar.span tip="Copy · WK03 WK04 | 6m · 12:19:00 → 12:25:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:24:00 → 12:25:00 | rework.sh moved WK03 && rework.sh moved WK04"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK05"
+          span.col.col-model "Sonnet"
+          span.col.col-time "6m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.19"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK05 | 6m · 12:26:00 → 12:32:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:31:00 → 12:32:00 | ./gradlew test --tests PricingTest"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK05"
+            span.meta
+              span.retry-note.term "retry" tip="Retry | The same step handed again to the same agent type on the same or a smaller model: | an earlier agent of the same orchestrator had exactly the same items."
+          span.col.col-model "Sonnet"
+          span.col.col-time "6m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.17"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK05 | 6m · 12:33:00 → 12:39:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:38:00 → 12:39:00 | ./gradlew test --tests PricingTest"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK05"
+            span.meta
+              span.escalate-note.term "escalated from Sonnet 5" tip="Escalation | The same step handed again to the same agent type on a larger model: | an earlier agent of the same orchestrator had exactly the same items."
+          span.col.col-model "Opus"
+          span.col.col-time "7m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.62"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK05 | 7m · 12:40:00 → 12:47:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:46:00 → 12:47:00 | ./gradlew test --tests PricingTest"
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "WK06"
+          span.col.col-model "Haiku"
+          span.col.col-time "3m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.03"
+      div.track
+        div.lane
+          span.bar.span tip="Rework step · WK06 | 3m · 12:49:00 → 12:52:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 12:51:00 → 12:52:00 | ./gradlew test --tests PricingTest"
+  div.row.group
+    div.label
+      button.label-button
+        span.label-head
+          span.name
+            span.swatch
+            span.name-main "Refactor"
+          span.meta
+            span.term "9% of work" tip="Share of work | The phase's time as a share of the work time of the task or the module in view."
+            "· 1 agent"
+            "· 1 wave"
+        span.col.col-model "Opus"
+        span.col.col-time "6m"
+        span.col.col-tools "1m"
+        span.col.col-cost "$0.48"
+    div.track
+      div.lane
+        span.bar.wave tip="Refactor · wave 1 | 1 agent · 6m | 12:59:00 → 13:05:00"
+        span.wave-label "W1 · 1"
+  div.children [hidden]
+    div.row
+      div.label
+        button.label-button
+          span.label-head
+            span.swatch
+            span.name
+              span.name-main "#rf"
+          span.col.col-model "Opus"
+          span.col.col-time "6m"
+          span.col.col-tools "1m"
+          span.col.col-cost "$0.48"
+      div.track
+        div.lane
+          span.bar.span tip="Refactor · #rf | 6m · 12:59:00 → 13:05:00 | tools 1m"
+          span.bar.call.tool tip="Bash | 1m · 13:04:00 → 13:05:00 | ./gradlew archTest"
+# returns [hidden]
+# escalations-gantt
+  div.row.axis.with-stages
+    div.axis-corner
+      span "UTC+02:00"
+      span.col.col-model
+        span.term "Model" tip="Model | The model the agent ran on. | "mixed" when the row's agents used more than one."
+      span.col.col-time
+        span.term "Time" tip="Time | A phase: from its first agent's start to its last agent's end, | counting only time when something ran. | An agent: its running time. Main session and pipeline agents: their own work only."
+      span.col.col-tools
+        span.term "Tools" tip="Tools | Time when at least one tool call of the row was running. | Parallel calls count once here."
+      span.col.col-cost
+        span.term "Cost" tip="Cost | The agents' cost at API rates."
+    div.track
+      div.lane
+        span.axis-cursor [hidden]
+        span.tick
+          span "12:10"
+        span.tick
+          span "12:15"
+        span.tick
+          span "12:20"
+        span.tick
+          span "12:25"
+        span.tick
+          span "12:30"
+        span.tick
+          span "12:35"
+        span.tick
+          span "12:40"
+        span.tick
+          span "12:45"
+        span.stage-chip "Rework steps" tip="Rework steps stage | 12:06:00 → 12:59:00 | The latest phase the main flow had started."
+        span.stage-chip "Refactor" tip="Refactor stage | 12:59:00 → 13:05:00 | The latest phase the main flow had started."
+  div.row
+    div.label
+      button.label-button
+        span.label-head
+          span.swatch
+          span.name
+            span.name-main "Rework step · WK05"
+          span.meta
+            span.escalate-note.term "escalated from Sonnet 5" tip="Escalation | The same step handed again to the same agent type on a larger model: | an earlier agent of the same orchestrator had exactly the same items."
+        span.col.col-model "Opus"
+        span.col.col-time "7m"
+        span.col.col-tools "1m"
+        span.col.col-cost "$0.62"
+    div.track
+      div.lane
+        span.bar.span tip="Rework step · WK05 | 7m · 12:40:00 → 12:47:00 | tools 1m"
+        span.bar.call.tool tip="Bash | 1m · 12:46:00 → 12:47:00 | ./gradlew test --tests PricingTest"
+  div.row
+    div.label
+      button.label-button
+        span.label-head
+          span.swatch
+          span.name
+            span.name-main "Rework step · WK05"
+        span.col.col-model "Sonnet"
+        span.col.col-time "6m"
+        span.col.col-tools "1m"
+        span.col.col-cost "$0.19"
+    div.track
+      div.lane
+        span.bar.span tip="Rework step · WK05 | 6m · 12:26:00 → 12:32:00 | tools 1m"
+        span.bar.call.tool tip="Bash | 1m · 12:31:00 → 12:32:00 | ./gradlew test --tests PricingTest"
+  div.row
+    div.label
+      button.label-button
+        span.label-head
+          span.swatch
+          span.name
+            span.name-main "Rework step · WK05"
+        span.col.col-model "Sonnet"
+        span.col.col-time "6m"
+        span.col.col-tools "1m"
+        span.col.col-cost "$0.17"
+    div.track
+      div.lane
+        span.bar.span tip="Rework step · WK05 | 6m · 12:33:00 → 12:39:00 | tools 1m"
+        span.bar.call.tool tip="Bash | 1m · 12:38:00 → 12:39:00 | ./gradlew test --tests PricingTest"
+  div.stage-overlay
+    span.stage-band
+    span.stage-band
+# by-tool
+  div.by-tool-row
+    span.tool-name "Bash"
+    span.meter
+      span
+    span.right.total "13m 20s"
+    span.right "15 calls"
+# repeated-body
+  tr
+    td.cmd
+      span.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+    td.n "6"
+    td.n "5m 20s"
+    td.n "1m"
+    td.who "Orchestrator, Rework step"
+  tr
+    td.cmd
+      span.mono "./gradlew compileTestJava" title="./gradlew compileTestJava"
+    td.n "4"
+    td.n "3m 40s"
+    td.n "1m"
+    td.who "Orchestrator, Rework step, Unit red"
+  tr
+    td.cmd
+      span.mono "./gradlew test --tests PriceRulesTest --tests DiscountsTest" title="./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+    td.n "2"
+    td.n "1m 20s"
+    td.n "40s"
+    td.who "Orchestrator"
+# longest-body
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew compileTestJava" title="./gradlew compileTestJava"
+    td.who
+      span.who-dot
+      "Rework step · WK01"
+    td.n "12:08"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew compileTestJava" title="./gradlew compileTestJava"
+    td.who
+      span.who-dot
+      "Rework step · WK02"
+    td.n "12:11"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew compileTestJava" title="./gradlew compileTestJava"
+    td.who
+      span.who-dot
+      "Unit red · WK03 WK04"
+    td.n "12:17"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "rework.sh moved WK03 && rework.sh moved WK04" title="rework.sh moved WK03 && rework.sh moved WK04"
+    td.who
+      span.who-dot
+      "Copy · WK03 WK04"
+    td.n "12:24"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+    td.who
+      span.who-dot
+      "Rework step · WK05"
+    td.n "12:31"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+    td.who
+      span.who-dot
+      "Rework step · WK05"
+    td.n "12:38"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+    td.who
+      span.who-dot
+      "Rework step · WK05"
+    td.n "12:46"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test --tests PricingTest" title="./gradlew test --tests PricingTest"
+    td.who
+      span.who-dot
+      "Rework step · WK06"
+    td.n "12:51"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew archTest" title="./gradlew archTest"
+    td.who
+      span.who-dot
+      "Refactor"
+    td.n "13:04"
+  tr.clickable
+    td.n "1m"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test" title="./gradlew test"
+    td.who
+      span.who-dot
+      "Main session"
+    td.n "13:05"
+  tr.clickable
+    td.n "40s"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew compileTestJava" title="./gradlew compileTestJava"
+    td.who
+      span.who-dot
+      "Orchestrator"
+    td.n "12:09"
+  tr.clickable
+    td.n "40s"
+    td "Bash"
+    td.cmd
+      span.mono "./gradlew test --tests PriceRulesTest --tests DiscountsTest" title="./gradlew test --tests PriceRulesTest --tests DiscountsTest"
+    td.who
+      span.who-dot
+      "Orchestrator"
+    td.n "12:18"
+# panel [hidden]
+# tooltip [hidden]

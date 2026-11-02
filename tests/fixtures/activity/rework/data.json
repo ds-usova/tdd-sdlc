@@ -1,0 +1,580 @@
+{
+ "schema": 3,
+ "task": "12-split-pricing",
+ "offset": "+0200",
+ "item_titles": {
+  "docs/12-split-pricing/rework.md": {
+   "WK01": "stub PriceRules",
+   "WK02": "stub Discounts",
+   "WK03": "copy the rule lookup into PriceRules",
+   "WK04": "copy discount stacking into Discounts",
+   "WK05": "Pricing delegates to PriceRules and Discounts",
+   "WK06": "inline the leftover helper in Pricing"
+  }
+ },
+ "lanes": [
+  {
+   "id": "session:s1",
+   "label": "session s1",
+   "kind": "session",
+   "agent_type": "session",
+   "parent": "",
+   "started": "2026-10-20T10:00:00.000Z",
+   "ended": "2026-10-20T11:06:00.000Z"
+  },
+  {
+   "id": "rm",
+   "label": "rework-module #rm",
+   "kind": "agent",
+   "agent_type": "rework-module",
+   "model": "claude-sonnet-5",
+   "parent": "",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:05:00.000Z",
+   "ended": "2026-10-20T10:58:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK01",
+     "WK02",
+     "WK03",
+     "WK04",
+     "WK05",
+     "WK06"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK01 WK02 WK03 WK04 WK05 WK06"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 3180,
+    "cost_usd": 0.62
+   }
+  },
+  {
+   "id": "w1",
+   "label": "rework-step #w1",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-haiku-4-5-20251001",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:06:00.000Z",
+   "ended": "2026-10-20T10:09:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK01"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK01"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 180,
+    "cost_usd": 0.02
+   }
+  },
+  {
+   "id": "w2",
+   "label": "rework-step #w2",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-haiku-4-5-20251001",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:10:00.000Z",
+   "ended": "2026-10-20T10:12:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK02"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK02"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 120,
+    "cost_usd": 0.02
+   }
+  },
+  {
+   "id": "c34",
+   "label": "red-unit #c34",
+   "kind": "agent",
+   "agent_type": "red-unit",
+   "model": "claude-sonnet-5",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:13:00.000Z",
+   "ended": "2026-10-20T10:18:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK03",
+     "WK04"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK03 WK04"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 300,
+    "cost_usd": 0.15
+   }
+  },
+  {
+   "id": "m34",
+   "label": "rework-move #m34",
+   "kind": "agent",
+   "agent_type": "rework-move",
+   "model": "claude-haiku-4-5-20251001",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:19:00.000Z",
+   "ended": "2026-10-20T10:25:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK03",
+     "WK04"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK03 WK04"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 360,
+    "cost_usd": 0.06
+   }
+  },
+  {
+   "id": "w5a",
+   "label": "rework-step #w5a",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-sonnet-5",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:26:00.000Z",
+   "ended": "2026-10-20T10:32:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK05"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK05"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 360,
+    "cost_usd": 0.19
+   }
+  },
+  {
+   "id": "w5b",
+   "label": "rework-step #w5b",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-sonnet-5",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:33:00.000Z",
+   "ended": "2026-10-20T10:39:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK05"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK05"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 360,
+    "cost_usd": 0.17
+   }
+  },
+  {
+   "id": "w5c",
+   "label": "rework-step #w5c",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-opus-5",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:40:00.000Z",
+   "ended": "2026-10-20T10:47:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK05"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK05"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 420,
+    "cost_usd": 0.62
+   }
+  },
+  {
+   "id": "w6",
+   "label": "rework-step #w6",
+   "kind": "agent",
+   "agent_type": "rework-step",
+   "model": "claude-haiku-4-5-20251001",
+   "parent": "rm",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:49:00.000Z",
+   "ended": "2026-10-20T10:52:00.000Z",
+   "assignment": {
+    "workflow": "rework",
+    "work_file": "docs/12-split-pricing/rework.md",
+    "items": [
+     "WK06"
+    ],
+    "basis": "one step",
+    "prompt_chars": 900,
+    "brief_chars": 400,
+    "prompt_preview": "Workflow: rework\nWork file: docs/12-split-pricing/rework.md\nAssigned items: WK06"
+   },
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 180,
+    "cost_usd": 0.03
+   }
+  },
+  {
+   "id": "rf",
+   "label": "refactor #rf",
+   "kind": "agent",
+   "agent_type": "refactor",
+   "model": "claude-opus-5",
+   "parent": "",
+   "plan": "docs/12-split-pricing/rework.md",
+   "started": "2026-10-20T10:59:00.000Z",
+   "ended": "2026-10-20T11:05:00.000Z",
+   "assignment": null,
+   "metrics": {
+    "turns": 4,
+    "peak_ctx": 40000,
+    "active": 360,
+    "cost_usd": 0.48
+   }
+  }
+ ],
+ "events": [
+  {
+   "lane": "session:s1",
+   "state": "model",
+   "tool": "",
+   "summary": "claude-sonnet-5",
+   "started": "2026-10-20T10:00:00.000Z",
+   "ended": "2026-10-20T10:04:00.000Z",
+   "incomplete": false,
+   "seconds": 240
+  },
+  {
+   "lane": "session:s1",
+   "state": "model",
+   "tool": "",
+   "summary": "claude-sonnet-5",
+   "started": "2026-10-20T10:58:30.000Z",
+   "ended": "2026-10-20T10:59:00.000Z",
+   "incomplete": false,
+   "seconds": 30
+  },
+  {
+   "lane": "session:s1",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test",
+   "started": "2026-10-20T11:05:00.000Z",
+   "ended": "2026-10-20T11:06:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "s-full"
+  },
+  {
+   "lane": "w1",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:06:30.000Z",
+   "ended": "2026-10-20T10:08:00.000Z",
+   "incomplete": false,
+   "seconds": 90
+  },
+  {
+   "lane": "w1",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew compileTestJava",
+   "started": "2026-10-20T10:08:00.000Z",
+   "ended": "2026-10-20T10:09:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c1"
+  },
+  {
+   "lane": "w2",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:10:30.000Z",
+   "ended": "2026-10-20T10:11:00.000Z",
+   "incomplete": false,
+   "seconds": 30
+  },
+  {
+   "lane": "w2",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew compileTestJava",
+   "started": "2026-10-20T10:11:00.000Z",
+   "ended": "2026-10-20T10:12:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c2"
+  },
+  {
+   "lane": "c34",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:13:30.000Z",
+   "ended": "2026-10-20T10:17:00.000Z",
+   "incomplete": false,
+   "seconds": 210
+  },
+  {
+   "lane": "c34",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew compileTestJava",
+   "started": "2026-10-20T10:17:00.000Z",
+   "ended": "2026-10-20T10:18:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c3"
+  },
+  {
+   "lane": "m34",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:19:30.000Z",
+   "ended": "2026-10-20T10:24:00.000Z",
+   "incomplete": false,
+   "seconds": 270
+  },
+  {
+   "lane": "m34",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "rework.sh moved WK03 && rework.sh moved WK04",
+   "started": "2026-10-20T10:24:00.000Z",
+   "ended": "2026-10-20T10:25:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c4"
+  },
+  {
+   "lane": "w5a",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:26:30.000Z",
+   "ended": "2026-10-20T10:31:00.000Z",
+   "incomplete": false,
+   "seconds": 270
+  },
+  {
+   "lane": "w5a",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:31:00.000Z",
+   "ended": "2026-10-20T10:32:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c5"
+  },
+  {
+   "lane": "w5b",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:33:30.000Z",
+   "ended": "2026-10-20T10:38:00.000Z",
+   "incomplete": false,
+   "seconds": 270
+  },
+  {
+   "lane": "w5b",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:38:00.000Z",
+   "ended": "2026-10-20T10:39:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c6"
+  },
+  {
+   "lane": "w5c",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:40:30.000Z",
+   "ended": "2026-10-20T10:46:00.000Z",
+   "incomplete": false,
+   "seconds": 330
+  },
+  {
+   "lane": "w5c",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:46:00.000Z",
+   "ended": "2026-10-20T10:47:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c7"
+  },
+  {
+   "lane": "w6",
+   "state": "model",
+   "tool": "",
+   "summary": "model",
+   "started": "2026-10-20T10:49:30.000Z",
+   "ended": "2026-10-20T10:51:00.000Z",
+   "incomplete": false,
+   "seconds": 90
+  },
+  {
+   "lane": "w6",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:51:00.000Z",
+   "ended": "2026-10-20T10:52:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "c8"
+  },
+  {
+   "lane": "rm",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew compileTestJava",
+   "started": "2026-10-20T10:09:10.000Z",
+   "ended": "2026-10-20T10:09:50.000Z",
+   "incomplete": false,
+   "seconds": 40,
+   "call": "v9"
+  },
+  {
+   "lane": "rm",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PriceRulesTest --tests DiscountsTest",
+   "started": "2026-10-20T10:18:10.000Z",
+   "ended": "2026-10-20T10:18:50.000Z",
+   "incomplete": false,
+   "seconds": 40,
+   "call": "v10"
+  },
+  {
+   "lane": "rm",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PriceRulesTest --tests DiscountsTest",
+   "started": "2026-10-20T10:25:10.000Z",
+   "ended": "2026-10-20T10:25:50.000Z",
+   "incomplete": false,
+   "seconds": 40,
+   "call": "v11"
+  },
+  {
+   "lane": "rm",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:47:10.000Z",
+   "ended": "2026-10-20T10:47:50.000Z",
+   "incomplete": false,
+   "seconds": 40,
+   "call": "v12"
+  },
+  {
+   "lane": "rm",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew test --tests PricingTest",
+   "started": "2026-10-20T10:52:10.000Z",
+   "ended": "2026-10-20T10:52:50.000Z",
+   "incomplete": false,
+   "seconds": 40,
+   "call": "v13"
+  },
+  {
+   "lane": "rf",
+   "state": "model",
+   "tool": "",
+   "summary": "claude-opus-5",
+   "started": "2026-10-20T10:59:00.000Z",
+   "ended": "2026-10-20T11:04:00.000Z",
+   "incomplete": false,
+   "seconds": 300
+  },
+  {
+   "lane": "rf",
+   "state": "tool",
+   "tool": "Bash",
+   "summary": "./gradlew archTest",
+   "started": "2026-10-20T11:04:00.000Z",
+   "ended": "2026-10-20T11:05:00.000Z",
+   "incomplete": false,
+   "seconds": 60,
+   "call": "r1"
+  }
+ ]
+}
