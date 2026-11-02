@@ -33,9 +33,10 @@ findings.sh check docs/12-add-widget
 The mutation commands are `add-bug`, `add-critical`, `add-refactoring`, `add-deferred`, `add-performance`,
 `close`, `close-bug`, and `close-critical`. `add-critical --kind bug` requires `--test`; the other critical kinds
 reject one. `add-bug` and a critical bug accept only `TestClass#method`. The class must occur in the basename or
-text of a tracked or untracked non-ignored file outside `docs/`. The
-writer adds the Markdown suffix `, disabled` itself. `close` accepts `done`, `withdrawn`, and `wontfix`;
-the two block-closing commands accept `done` and `withdrawn`. `--reason directly` renders `done · directly`.
+text of a tracked or untracked non-ignored file outside `docs/`. Outside a git repository no such list exists:
+a command that has to look for a class says so and exits 3. The writer adds the Markdown suffix `, disabled`
+itself. `close` accepts `done`, `withdrawn`, and `wontfix`; the two block-closing commands accept `done` and
+`withdrawn`. `--reason directly` renders `done · directly`.
 
 Every mutation first runs the same structural checks exposed by `check`. It writes a sibling temporary file,
 checks the complete candidate, and replaces the original only after that succeeds. A rejected argument, malformed
@@ -54,7 +55,15 @@ IDs, and status grammar. A closed historical defect stays valid if a later refac
 
 ## Portability and refusal
 
-The script uses Bash, POSIX `awk`, `sed`, `grep`, and Git. In an installed plugin it is typically invoked as:
+- **`bash`, `node` (20 or later) and `git`** — nothing else. `findings.sh` is a shim: it runs `scripts/dist/sdlc.mjs`,
+  built from `scripts/src/formats/findings.ts`, with `findings-parse.ts`, `findings-check.ts` and `findings-write.ts`
+  beside it. `sdlc.mjs`
+  uses Node's standard library only. Without `node`, or with an older one, the script says so and exits 127, which
+  the skill treats as an absent script.
+- **Edits go through a sibling temp file**, so a failed write never leaves half a file.
+- **Windows** needs a **Git Bash** prompt for the shim.
+
+In an installed plugin it is typically invoked as:
 
 ```text
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/findings/findings.sh" check docs/12-add-widget

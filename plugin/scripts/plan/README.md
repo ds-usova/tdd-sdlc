@@ -18,8 +18,11 @@ rather than kept in a second file that could drift.
 ## Where it lives
 
 It ships **with the skills that use it**, at `scripts/plan/` under the plugin root — `${CLAUDE_PLUGIN_ROOT}` once
-installed, `.claude/` in a plain checkout. `plan-parse.awk` sits beside it and is found relative to the script, so
-the pair travels together.
+installed, `.claude/` in a plain checkout. `plan.sh` is a shim: it runs `scripts/dist/sdlc.mjs`, found relative to it.
+The code is `scripts/src/formats/plan.ts`, with `plan-parse.ts`, `plan-checks.ts`, `plan-shape.ts`,
+`plan-tree-checks.ts`, `plan-report.ts`, `plan-task.ts`, `plan-acceptance.ts`, `plan-stubs.ts` and `plan-suite.ts`
+beside it, on the shared code in `scripts/src/core/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check`
+tests it.
 
 The **plan** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the working
 directory). Once installed, this script runs from a cache directory outside any checkout, so nothing about the
@@ -52,9 +55,11 @@ resolves every ID before it writes any, and a name nothing defines ticks none of
 | `suite record …`    | Append a full suite run to the log's **Suite Runs**: stage, figures, verdict, tree hash. See [Suite runs](#suite-runs). |
 | `suite check`       | Rehash the last entry's paths; exit 0 with its figures when unchanged, exit 1 when the tree moved.             |
 | `task [<path>]`     | Every plan the task holds, its done/total, and whether all are finished. Exit 0 means nothing is open.          |
+| `acceptance <dir>`  | Every scenario the task's spec numbers, and the test that covers it. See [Acceptance](#acceptance).            |
 
 Exit codes: **0** done, **1** no such item, `validate` found problems, or `task` found something open,
-**2** bad usage. `--help` or `-h` as the first argument prints the usage.
+**2** bad usage, **3** `acceptance` could not look for a test class outside a git repository, **70** an internal
+error. `--help` or `-h` as the first argument prints the usage.
 
 **The plan is named as a bare path, on any subcommand**, and it comes last:
 
@@ -112,8 +117,8 @@ A run-log entry is `- **RL<nn> (<ID>):** <what happened>`, numbered from 1 in th
 renumbered; `block` writes one with an empty `- Resolved:` line beneath it, and whoever settles the blocker fills
 that line. An entry recording a fact nobody has to act on — a test that passed red for a reason, a boundary a
 step widened — carries no `Resolved:` line; whoever writes one creates the `## Run Log` heading after
-**Review Findings** where it is absent, as `block` does. `block`'s note may contain anything, a slash or `.md`
-included; the plan path, when given, comes after it.
+**Review Findings** where it is absent, as `block` does. The heading is exactly `## Run Log`. `block`'s note may
+contain anything, a slash or `.md` included; the plan path, when given, comes after it.
 
 ### Stubs
 
@@ -155,13 +160,14 @@ the figures when nothing moved, and forces a rerun when something did.
 ```
 
 `record` appends one line to the log's `## Suite Runs`: the stage name, the tree id, the total and skipped
-counts, the verdict, and the paths hashed. The hash is `git write-tree` over a throwaway index holding the
-paths given, so no commit is made, no ref moves, the real index is untouched and ignored files stay out. Name
-the module's paths, never the repository: a sibling pipeline writing into its own module must not move this
-module's hash.
+counts, the verdict, and the paths hashed. Each count is a whole number; anything else is a usage error. The
+hash is `git write-tree` over a throwaway index holding the paths given, so no commit is made, no ref moves, the
+real index is untouched and ignored files stay out. Name the module's paths, never the repository: a sibling
+pipeline writing into its own module must not move this module's hash.
 
 `check` rehashes the paths the last entry names. Unchanged: it prints that entry's figures and exits 0, and the
-guardrail reads them instead of running. Moved: exit 1, and the guardrail runs the suite and records it.
+guardrail reads them instead of running. Moved: exit 1, and the guardrail runs the suite and records it. A last
+entry that does not read is named with its line, exit 1, and no figures.
 
 ### Acceptance
 
@@ -192,9 +198,11 @@ The argument is the task directory, a plan in it, or nothing when one task is in
 One row per scenario. The steps are the `RU`, `RI`, `RS` and `PM` items of every plan in the task whose header
 carries `scenarios:`. The class is the name after `test:`, or the first backticked name where the header has no
 `test:`. When that value includes a path, the file is the first git sees whose path ends with it, with
-or without an extension. A bare class uses the first matching basename. Where none exists, the first source file
-whose text names that bare class is used, which is how a pytest class or a Go test function is found. Ignored files
-and `docs/` are not searched.
+or without an extension. A bare class uses the first matching basename. A package-qualified class is also looked
+for by its simple name: `com.acme.FooTest` is `FooTest`. Where no file is named so, the first source file whose
+text names the simple name is used, which is how a pytest class or a Go test function is found. Ignored files and
+`docs/` are not searched. Only a ticked step's class is looked for. Outside a git repository there is no list to
+search, so it says so and exits 3.
 
 | Verdict   | Meaning                                                                                  |
 |-----------|------------------------------------------------------------------------------------------|
@@ -206,7 +214,7 @@ and `docs/` are not searched.
 
 A step naming a scenario the spec does not carry is reported on a line of its own.
 
-Exit 0 when every scenario is `covered` or `held` and no step names an unknown scenario. Anything else exits 1.
+Exit 0 when every scenario is `covered` or `held` and no step names an unknown scenario. Any other report exits 1.
 It is a report, not a gate: what the calling skill does with a scenario nothing covers is its own rule.
 
 What it cannot check: whether the class ran, and whether the test in it asserts what the scenario's `Then:`
@@ -219,7 +227,7 @@ says. The first is the plan log's **Suite Runs**; the second is a reading, and s
 | Duplicate IDs, items with no ID                                                                    | an item nothing can address                                  |
 | `after:` naming an ID nothing defines, dependency cycles                                           | a schedule that never becomes eligible                       |
 | `after:` reaching into a group the plan lists later                                                | a stage waiting on work a later stage owns                   |
-| A `given:` / `when:` / `then:` / `threshold:` whose value is empty, `—`, `TBD` or `N/A`             | a scenario a step agent cannot implement                     |
+| A `given:` / `when:` / `then:` / `threshold:` whose value is empty, `-`, `--`, `—`, `–`, `...`, `…`, `TBD`, `TODO` or `N/A` | a scenario a step agent cannot implement                     |
 | A `PM` item outside a `Performance` section, or without `covers:`; a writing one without a `threshold:` or a `scenarios:`; a `rerun` carrying a `threshold:` | a measurement with no figure or no spec scenario behind it   |
 | A `Performance` section that is not the first of `Post-Implementation Steps`, or a non-`PM` item in it | a measurement scheduled before the feature exists            |
 | A `##` section the plan does not have, one missing or out of order; no `**Affected Modules:**` or `**Spec:**` line | a plan missing the part a reader or a later stage looks for |
@@ -236,6 +244,7 @@ says. The first is the plan log's **Suite Runs**; the second is a reading, and s
 | A finding with no `Resolution:`, or an unrecognized one                                            | a review that skipped the mechanical/decision classification |
 | A `mechanical` finding whose `Action:` is empty and that is not `Escalated:`                       | a fix the orchestrator was meant to apply and did not        |
 | An `RL` entry numbered below the entry above it                                                      | a record inserted where it did not happen                    |
+| A `Suite Runs` entry not in the shape `suite record` writes, a count that is no whole number, or a verdict other than `green` or `red` | figures `suite check` would hand a guardrail as read |
 | A fenced block that never closes, in either file                                                   | an example whose own fence swallowed the rest of the file    |
 
 The `update:` check greps the tree once per method named, excluding `build/`, `.git/`, `.gradle/`,
@@ -283,13 +292,12 @@ holds them back, so a green-phase query that does not name its sections offers t
 
 It runs on macOS, Linux and Windows. What that costs:
 
-- **`bash`, `awk`, `sed`, `git`, `find`, `grep`** — nothing else, and no GNU-only spellings. The parser is strict
-  POSIX awk (checked with `gawk --posix`), so `mawk` and BSD `awk` serve as well as `gawk`.
-- **Edits go through a sibling temp file, not `sed -i`**, whose argument differs between GNU and BSD: on BSD the
-  flag consumes the next word as a backup suffix, so the GNU form quietly does something else.
-- **Windows** needs a **Git Bash** prompt, which supplies all of the above.
-- `*.sh` and `*.awk` must be pinned to LF in `.gitattributes` — a CRLF checkout fails on the first line — and
-  `plan.sh` must be committed with mode `755`, or a Unix clone cannot run it. `bash plan.sh …` works either way.
+- **`bash`, `node` (20 or later) and `git`** — nothing else. `sdlc.mjs` uses Node's standard library only.
+  Without `node`, or with an older one, the script says so and exits 127, which the skill treats as an absent script.
+- **Edits go through a sibling temp file**, so a failed write never leaves half a file. A CRLF file stays CRLF.
+- **Windows** needs a **Git Bash** prompt for the shim.
+- `*.sh` must be pinned to LF in `.gitattributes` — a CRLF checkout fails on the first line — and `plan.sh` must
+  be committed with mode `755`, or a Unix clone cannot run it. `bash plan.sh …` works either way.
 
 Whoever installs this has to allow the script in their own permission settings, since permissions are the
 consumer's and not the plugin's. A prefix rule is matched as a literal string, so a quoted path matches no rule
@@ -317,9 +325,9 @@ wrong one to update, and a `Resolved:` line may be filled with nothing true. Whe
 is the `implement-plan` readiness gate's question, not this script's.
 
 Bullets inside fenced code blocks are skipped, so a plan quoting its own step format does not acquire phantom
-items from the example. A fence is ``` or `~~~`, and closes only on the same marker at the same length, as in
-Markdown, so an example that nests a fence inside a longer one reads as one block. A block indented under an item
-belongs to it and `show` prints it; an unindented one is the document's. **`status`, `next`, `show`, `tick` and
+items from the example. A fence is ``` or `~~~`, and closes only on the same marker at the same length or
+longer, as in Markdown, so an example that nests a fence inside a longer one reads as one block. A block
+indented under an item belongs to it and `show` prints it; an unindented one is the document's. **`status`, `next`, `show`, `tick` and
 `block` refuse a plan or log whose fenced block never closed**, since everything below it went unread and half
 a file answers as confidently as a whole one; `validate` reports it with the rest.
 

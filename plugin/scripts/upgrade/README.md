@@ -20,8 +20,9 @@ can finish. `validate` refuses both.
 ## Where it lives
 
 It ships **with the skill that uses it**, at `scripts/upgrade/` under the plugin root —
-`${CLAUDE_PLUGIN_ROOT}` once installed, `.claude/` in a plain checkout. `upgrade-parse.awk` sits beside it and is
-found relative to the script, so the pair travels together.
+`${CLAUDE_PLUGIN_ROOT}` once installed, `.claude/` in a plain checkout. `upgrade.sh` is a shim: it runs
+`scripts/dist/sdlc.mjs`, found relative to it. The code is `scripts/src/formats/upgrade.ts` on the shared reader in
+`scripts/src/core/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check` tests it.
 
 The **upgrade file** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the
 working directory).
@@ -46,7 +47,7 @@ Run it with bash, from anywhere inside the project:
 | `block <ID> <note>` | Leave the step open; record the note as the next `RL` entry of the log's **Run Log**.       |
 | `validate`          | See [What `validate` checks](#what-validate-checks).                                       |
 
-Exit codes: **0** done, **1** no such step or `validate` found problems, **2** bad usage.
+Exit codes: **0** done, **1** no such step or `validate` found problems, **2** bad usage, **70** an internal error.
 
 `--file <upgrade>` names the file, and is accepted on every subcommand. Without one, the single `upgrade.md` in
 flight under `docs/` is used. A multi-module upgrade's `<module>/steps.md`, an archived upgrade under
@@ -78,8 +79,8 @@ fills that line. An entry recording a fact nobody has to act on carries no `Reso
 is the entry `- **RL<nn> (<ID>):** kept back — <what the guide asked>` with `- Kept because:` and
 `- Would unblock:` beneath it; `validate` refuses one missing either. The `## Run Log` heading is created at the
 first entry, never empty: whoever writes an entry by hand adds it after **Attempts** where it is absent, as
-`block` does. `block`'s note may contain anything, a slash, a middot or `.md` included, and is quoted as one
-argument.
+`block` does. The heading is exactly `## Run Log`. `block`'s note may contain anything, a slash, a middot or
+`.md` included, and is quoted as one argument.
 
 ### What `validate` checks
 
@@ -116,9 +117,10 @@ are the questions phase 2's approval and the step's own suite run exist to answe
 
 ## Portability
 
-As `rework.sh`: **`bash`, `awk`, `sed`, `git`, `find`, `grep`**, no GNU-only spellings, strict POSIX awk, edits
-through a sibling temp file. Windows needs a **Git Bash** prompt. `*.sh` and `*.awk` are pinned to LF in
-`.gitattributes` and `upgrade.sh` is committed with mode `755`.
+As `rework.sh`: **`bash`, `node` (20 or later) and `git`**. Without `node`, or with an older one, the script says
+so and exits 127, which the skill treats as an absent script. Edits go through a sibling temp file. Windows needs a
+**Git Bash** prompt for the shim. `*.sh` is pinned to LF in `.gitattributes` and `upgrade.sh` is committed with
+mode `755`.
 
 The allow rule is the plan reader's, in the same shape. Its **Portability** section says what `<root>` is, why
 the quoted spelling is allowed too, and when no rule is needed:

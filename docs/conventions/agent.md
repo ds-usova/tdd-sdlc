@@ -16,7 +16,7 @@ Commit incrementally: no — the developer commits. An agent leaves the tree cha
 
 - Max concurrent implementation agents on this module's plan: 4.
 - Max concurrent agents across all modules: n/a — one module.
-- Max concurrent test runs: unlimited. A case file works under its own temporary directory and its own
+- Max concurrent test runs: unlimited. A test file works under its own temporary directory and its own
   `$XDG_CACHE_HOME`.
 - Notes: none.
 

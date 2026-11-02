@@ -138,12 +138,6 @@ Close as answered. Where the user chose to write it, write it in the same edit.
 
 `## Closed` exists only where closed entries are kept.
 
-**A file without the `**Format:** 2` line is format 1.** It is never migrated. The first entry filed into it adds
-the format line, the `Last ids` line and `## Open` below the old tables. `Last ids` starts from the highest
-number each prefix already has in the file. A format-1 row is started from by its id like any other entry. Its
-origin link gives the text. Where that file is gone, say so and ask the user for the description. A format-1 row
-is closed by removing it.
-
 ## Filing and closing
 
 **A run files every open entry of its findings file** once that file is written: each open critical block, bug

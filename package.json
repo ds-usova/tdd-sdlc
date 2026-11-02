@@ -1,0 +1,20 @@
+{
+  "name": "tdd-sdlc-dev",
+  "private": true,
+  "type": "module",
+  "description": "Development tools for the plugin's scripts. Nothing here ships: plugin/scripts/dist/sdlc.mjs is built from plugin/scripts/src/ and committed.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "typecheck": "tsc -p plugin/scripts",
+    "test": "node --test \"tests/ts/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "esbuild": "0.25.5",
+    "typescript": "5.8.3"
+  }
+}

@@ -18,7 +18,7 @@ skinparam note {
 
 participant "skill\n(session)" as S
 participant "PreToolUse hook\n(Agent)" as ASSIGN
-participant "PreToolUse hook\n(Bash)" as PRE
+participant "PreToolUse hook\n(Bash, PowerShell)" as PRE
 database ".git/tdd-sdlc/\nsessions/<session>" as MAP
 participant "sub-agent" as A
 participant "SubagentStop hook" as STOP

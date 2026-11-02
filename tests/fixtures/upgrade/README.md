@@ -1,4 +1,4 @@
-# Fixtures for tests/cases/upgrade.sh
+# Fixtures for tests/ts/cases/upgrade.test.ts
 
 `good/` is a project with one upgrade in flight: `docs/3-bump-libs/upgrade.md` with four steps, its
 `upgrade-log.md` holding one attempt and one Run Log entry, and `module-a/steps.md` with one step beside a

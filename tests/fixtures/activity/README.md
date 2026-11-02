@@ -1,6 +1,6 @@
 # activity fixtures
 
-`tests/cases/activity.sh` renders the activity page once per workflow. Each directory holds the page's input,
+`tests/ts/cases/activity.test.ts` renders the activity page once per workflow. Each directory holds the page's input,
 `data.json`, in the shape `cost.sh report` embeds, and `page.golden.txt`, what the page rendered from it as
 `tests/tools/activity-render.js` prints it. `UPDATE_GOLDEN=1` rewrites the goldens.
 

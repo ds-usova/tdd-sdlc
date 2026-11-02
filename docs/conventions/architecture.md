@@ -18,16 +18,18 @@ tdd-sdlc
 │   ├── skills/<name>/         # SKILL.md and the references only that skill reads
 │   ├── agents/                # every sub-agent a skill spawns; none is for direct use
 │   ├── templates/             # files more than one skill reads; conventions/ holds the consumer templates
-│   ├── scripts/<name>/        # one script per file format: <name>.sh, its awk files, README.md
+│   ├── scripts/<name>/        # one script per file format: <name>.sh (a shim), README.md
+│   ├── scripts/src/           # the scripts' and hooks' TypeScript, built into scripts/dist/sdlc.mjs
 │   ├── scripts/hooks/         # the shipped hooks
 │   ├── hooks/hooks.json       # wires the hooks to their events, and names the stage line's module
 │   ├── hooks/register.tsx     # the stage line's hooks; stage-line.ts holds its logic, stage-line.test.ts tests
 │   └── types/index.d.ts       # the stage line's state contract
 ├── tests/
-│   ├── run.sh                 # runs every case file, or the ones named
-│   ├── lib.sh                 # the check helpers and the temporary directory every case file uses
-│   ├── cases/<name>.sh        # one case file per script, and one for the hooks
-│   └── fixtures/<name>/       # committed fixtures; a case file copies one before writing to it
+│   ├── ts/<name>.test.ts      # a reader's unit tests, on node:test
+│   ├── ts/cases/<name>.test.ts # one per script, one for the hooks, one for the shims: runs against fixture repos
+│   ├── ts/helpers.ts, support/ # fixtures copied into temporary repositories, in-process runs
+│   └── fixtures/<name>/       # committed fixtures; a test copies one before writing to it
+├── tools/build.mjs            # builds plugin/scripts/src into plugin/scripts/dist/sdlc.mjs
 ├── docs/                      # reference pages, diagrams, the conventions, tasks in flight and archived
 │   ├── conventions/           # these files
 │   └── diagrams/              # *.puml sources, the rendered *.svg beside each, render.sh
@@ -38,9 +40,9 @@ tdd-sdlc
 
 - A skill is a directory under `plugin/skills/` named as it is invoked; an agent file is named as the skill
   spawns it, `<stage>-<phase>-step` for a step agent, `<skill>-module` for a module agent.
-- A script directory is named for the file it reads (`plan`, `design`, `fix`, `rework`, `upgrade`, `cost`), and
-  the script and its case file carry that name. An awk file beside it is named for what it parses or renders:
-  `<name>-parse.awk` for the script's own file, `pricing-parse.awk`, `cost-render.awk`.
+- A script directory is named for the file it reads (`plan`, `design`, `fix`, `rework`, `upgrade`, `findings`, `cost`),
+  and the script and its test file carry that name. Its code is `scripts/src/formats/<name>.ts`, or
+  `scripts/src/<name>/` when it spans several files; a hook's is `scripts/src/hooks/`.
 - A shipped file names a consumer's fact in placeholder form — `<module>`, `<the module conventions>` — never a
   value from any one repository.
 

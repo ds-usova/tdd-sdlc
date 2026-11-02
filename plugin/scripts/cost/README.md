@@ -6,9 +6,10 @@ both reports every time.
 ## Where it lives
 
 It ships **with the skills that use it**, at `scripts/cost/` under the plugin root — `${CLAUDE_PLUGIN_ROOT}` once
-installed, `.claude/` in a plain checkout. `cost-render.awk`, `pricing.json` and `pricing-parse.awk` sit beside
-it and are found relative to the script, so the four travel together. The fetched rates are cached per user at
-`$XDG_CACHE_HOME/tdd-sdlc/pricing.json`, `~/.cache` by default.
+installed, `.claude/` in a plain checkout. `cost.sh` is a shim: it runs `scripts/dist/sdlc.mjs`, found relative
+to it. The code is `scripts/src/cost/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check` tests it.
+`pricing.json` and `activity-template.html` sit beside the shim and travel with it. The fetched rates are cached
+per user at `$XDG_CACHE_HOME/tdd-sdlc/pricing.json`, `~/.cache` by default.
 
 The **task** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the working
 directory).
@@ -115,18 +116,20 @@ session transcript. Tool calls are paired by `tool_use.id` and `tool_result.tool
 clipped to the lane. A tool summary contains at most 500 characters of its command, path or description. Tool
 results, full prompts, model text and thinking are never copied.
 
-`activity-template.html` owns the page structure and behaviour. `activity-parse.jq` owns transcript parsing.
-It reads the transcript line by line, with `jq -R -n`. `transcript-slim.jq` cuts each session transcript to the
-fields the report reads, once per run. The session row and the session lane both read that copy.
+`activity-template.html` owns the page structure and behaviour. One reader parses transcripts:
+`scripts/src/core/transcript.ts`, for tokens and dollars, with `core/transcript-events.ts` for intervals and idle
+windows. The stop hook runs it on an agent's transcript. The report runs it on a session's. The
+report reads each session transcript once per run and keeps only the fields it uses. The session row and the session
+lane both read that copy.
 
-Why it reads this way: `splits` on one slurped string grows with the square of the file. On a 45 MB
-transcript the page ran over 20 minutes; by line it takes seconds. The time window is not applied before
+Why it reads line by line: splitting one string read whole grows with the square of the file. On a 45 MB
+transcript that ran over 20 minutes; by line it takes seconds. The time window is not applied before
 pairing, because a row outside it can open or close a call inside it.
 `cost.sh report` embeds the derived JSON in the template as base64. Agents never write HTML. The same records,
 session mapping and template produce the same `activity.html` byte for byte.
 
 Exit codes: **0** done, with or without `activity.html`, **1** no cost lines to report on or the fetch failed,
-**2** bad usage. `--help` or `-h`
+**2** bad usage, **70** an internal error. `--help` or `-h`
 prints the usage.
 
 **The task is named as a directory, as its `review/cost.jsonl`, or not at all** when one task under `docs/`
@@ -143,8 +146,13 @@ Everything the plan reader's **Portability** section says applies here, and the 
 | plugin         | `Bash(bash <root>/scripts/cost/cost.sh:*)`   |
 | plugin, quoted | `Bash(bash "<root>/scripts/cost/cost.sh":*)` |
 
-`report` needs `jq`, and exits 1 saying so without it. `cost.jsonl` stays **UTC**; `cost.md` renders clock
-times in the offset the hooks recorded. The machine's own zone and `TZ` play no part.
+- **`bash`, `node` (20 or later) and `git`** — nothing else for `report`. `sdlc.mjs` uses Node's standard library
+  only. Without `node`, or with an older one, the script says so and exits 127, which the skills treat as an
+  absent script.
+- **`curl`** fetches the rates; under Git Bash it is run through `bash`. Without it the fetch fails, and the
+  `Rates:` line names why.
+- `cost.jsonl` stays **UTC**; `cost.md` renders clock times in the offset the hooks recorded. The machine's own
+  zone and `TZ` play no part.
 
 On Copilot CLI the hooks read the session's `events.jsonl` instead of Claude Code's transcripts, and keep the
 dollars Copilot priced each call at. A task recorded there alone fetches no rates, as

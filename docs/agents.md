@@ -1,7 +1,7 @@
 # Who spawns whom
 
 <p align="center">
-<img src="diagrams/agents.svg" alt="Three ranks: skills spawn review and orchestrating agents; the close of a fix, rework or upgrade spawns the refactor pass and a red agent; implement-plan-module and rework-module spawn the step agents; step agents spawn nothing" width="1000">
+<img src="diagrams/agents.svg" alt="Three ranks: skills spawn review and orchestrating agents; the close of a fix or rework spawns the refactor pass; a fix, rework or upgrade spawns a red agent for a reproduction; implement-plan-module and rework-module spawn the step agents; step agents spawn nothing" width="1000">
 </p>
 
 Four kinds of agent, one rank per row.

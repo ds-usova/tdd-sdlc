@@ -4,12 +4,12 @@
 beside them, and the two source files the plan refers to. `src/WidgetUtilsTest.java` holds the method RU03's
 update bullet names; `src/CreateWidgetUseCase.java` carries a `stub-intent:` marker. `spec.md` numbers `AC01`
 to `AC06`; the plan's red steps name the first five, so `AC06` is the scenario `acceptance` reports as missing
-until the case file adds a coverage note. `tests/cases/plan.sh` copies it, makes it a git repository and runs
+until the test adds a coverage note. `tests/ts/cases/plan.test.ts` copies it, makes it a git repository and runs
 every command inside it.
 
-Each `bad/<what-is-wrong>/` holds only the files that differ from `good/`, at the same relative path. The case file
+Each `bad/<what-is-wrong>/` holds only the files that differ from `good/`, at the same relative path. The test
 overlays one over a fresh copy of `good/` and points `plan.sh` at it with `--file`. `bad/` means "an overlay",
-not "must fail": `pm-good` is a valid variant the case file expects to pass.
+not "must fail": `pm-good` is a valid variant the test expects to pass.
 
 | Directory                     | What is wrong                                                        | Check it drives                        |
 |-------------------------------|----------------------------------------------------------------------|----------------------------------------|

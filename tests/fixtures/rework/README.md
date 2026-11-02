@@ -1,4 +1,4 @@
-# Fixtures for tests/cases/rework.sh
+# Fixtures for tests/ts/cases/rework.test.ts
 
 `good/` is a complete repository: `docs/3-widget/rework.md` with no steps of its own, its `rework-log.md`, and
 `mod/steps.md` with four steps (one ticked, one abandoned) beside its `mod/steps-log.md`. Every

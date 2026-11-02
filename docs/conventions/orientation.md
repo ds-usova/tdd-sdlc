@@ -6,8 +6,8 @@ What the plugin is built from, and what to read before changing it.
 
 Versions live in the files that pin them and are not repeated here.
 
-- Language / framework: Bash and POSIX awk for the scripts and hooks; Markdown with YAML frontmatter for the
-  skills, agents and templates; TypeScript for the stage line's hooks module under `plugin/hooks/`; PowerShell
+- Language / framework: TypeScript on Node for the scripts and hooks, behind bash shims; Markdown with YAML frontmatter
+  for the skills, agents and templates; TypeScript for the stage line's hooks module under `plugin/hooks/`; PowerShell
   for the one repository-only hook under `.claude/scripts/hooks/`.
 - Host: Claude Code's plugin system. `plugin/.claude-plugin/plugin.json` is the manifest and declares the
   `showStage` and `allowScripts` options; `plugin/hooks/hooks.json` wires the shipped hooks and the stage
@@ -21,8 +21,8 @@ Versions live in the files that pin them and are not repeated here.
 - APIs exposed: the skills (`/tdd-sdlc:<name>`), the sub-agents the skills spawn, and the script command lines
   under `plugin/scripts/`.
 - Contract-first codegen: none — every file is hand-written.
-- Tools on `PATH`: `bash`, `awk`, `sed`, `git`, `find`, `grep`; `jq`, without which the hooks exit silently and
-  `cost.sh` refuses to run; `curl` for `cost.sh` to fetch rates and for `render.sh`; `od` for `render.sh`. What
+- Tools on `PATH`: `bash`, `git`; `node` 20 or later, without which the hooks exit silently and the scripts
+  refuse to run; `curl` for `cost.sh` to fetch rates and for `render.sh`; `od` for `render.sh`. What
   a consumer needs of these is `README.md`, Requirements.
 
 ## Documentation References

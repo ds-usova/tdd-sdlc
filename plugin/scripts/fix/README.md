@@ -29,8 +29,9 @@ in every fix — so there is nothing for a `next` to compute.
 ## Where it lives
 
 It ships **with the skill that uses it**, at `scripts/fix/` under the plugin root — `${CLAUDE_PLUGIN_ROOT}` once
-installed, `.claude/` in a plain checkout. `fix-parse.awk` sits beside it and is found relative to the script, so
-the pair travels together.
+installed, `.claude/` in a plain checkout. `fix.sh` is a shim: it runs `scripts/dist/sdlc.mjs`, found relative to
+it. The code is `scripts/src/formats/fix.ts`, with `fix-task.ts` beside it, on the shared reader in
+`scripts/src/core/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check` tests it.
 
 The **fix file** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the working
 directory), since once installed the script runs from a cache directory outside any checkout.
@@ -62,7 +63,7 @@ Run it with bash, from anywhere inside the project:
 | `attempts`          | The attempt IDs every log of the bug holds, as one line.                                              |
 
 Exit codes: **0** done, **1** no such step, `validate` found problems, or `task` found something open, **2** bad
-usage — a log missing where `start`, `tick` or `block` would write it included.
+usage — a log missing where `start`, `tick` or `block` would write it included, **70** an internal error.
 
 `--file <fix>` names the file, on every subcommand, and a bare path does the same: `status docs/7-x/fix.md`
 answers for that file. `validate` accepts a bug directory, which validates `bug.md`, every `fix.md` under it and
@@ -159,7 +160,7 @@ carries on, because reporting is what `validate` is for.
 carrying a duplicate ID or an unrecognized kind is also spared the pairing check. Fix those and run again.
 
 Bullets inside fenced code blocks are skipped, so a fix quoting the step format does not acquire phantom steps
-from the example. **What closes a fence is the same character at exactly the opening length**, as in Markdown
+from the example. **What closes a fence is the same character at the opening length or longer**, as in Markdown
 itself: an attempt's evidence is a fence inside a fence, and a document quoting this format nests one example
 inside another.
 
@@ -174,12 +175,11 @@ and the step's own red run exist to answer.
 
 It runs on macOS, Linux and Windows. What that costs:
 
-- **`bash`, `awk`, `sed`, `git`, `find`, `grep`** — nothing else, and no GNU-only spellings. The parser runs on
-  `mawk`, BSD `awk` and `gawk` alike. Its one departure from POSIX is the `\x` escape it spells the middot
-  with, which `gawk --posix` rejects.
-- **Edits go through a sibling temp file, not `sed -i`**, whose argument differs between GNU and BSD.
-- **Windows** needs a **Git Bash** prompt, which supplies all of the above.
-- `*.sh` and `*.awk` must be pinned to LF in `.gitattributes` — a CRLF checkout fails on the first line — and
+- **`bash`, `node` (20 or later) and `git`** — nothing else. `sdlc.mjs` uses Node's standard library only.
+  Without `node`, or with an older one, the script says so and exits 127, which the skill treats as an absent script.
+- **Edits go through a sibling temp file**, so a failed write never leaves half a file. A CRLF file stays CRLF.
+- **Windows** needs a **Git Bash** prompt for the shim.
+- `*.sh` must be pinned to LF in `.gitattributes` — a CRLF checkout fails on the first line — and
   `fix.sh` must be committed with mode `755`, or a Unix clone cannot run it. `bash fix.sh …` works either way.
 
 The allow rule is the plan reader's, in the same shape. Its **Portability** section says what `<root>` is, why

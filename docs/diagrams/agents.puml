@@ -45,7 +45,7 @@ package "Orchestrating agents (one per plan or file)" {
   component "upgrade-deps-module" as UDM
 }
 
-rectangle "the close of a\nfix, rework or upgrade" as CLOSE
+rectangle "the close of a\nfix or rework" as CLOSE
 
 package "Step agents (one class, one pass)" {
   component "stabilize" as ST
@@ -83,7 +83,7 @@ RWM --> RWV : copies,\nwaves
 
 FB --> CLOSE
 RW --> CLOSE
-UD --> CLOSE
+UD --> RED : reproduction
 CLOSE --> RF : one per module
 CLOSE --> RED : reproduction
 

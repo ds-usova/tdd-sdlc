@@ -81,11 +81,13 @@ Four commands. Each writes its files and stops; the next one reads them.
 
 1. `/tdd-sdlc:init-conventions` — once per repository. Surveys the tree, writes your conventions, asks only what
    it cannot deduce. Read the result and correct it.
-2. `/tdd-sdlc:design-task <what you want>` — writes three files under `docs/<n>-<task>/`, runs an independent
+2. `/tdd-sdlc:design-task <what you want>` — writes its files under `docs/<n>-<task>/`, runs an independent
    review agent — the grill — over them, then asks you, in one batch, only the questions the repository could not
    answer, and records your answers.
-    - `spec.md`, the page you sign: requirements, acceptance scenarios, your decisions.
-    - `design.md`, how it is built, in any language's terms: what is stored, exposed and exchanged, with diagrams.
+    - `spec.md`, the page you sign: requirements, acceptance scenarios, your decisions. Its **Design
+      Artifacts** section indexes the design files, or says `None.`
+    - design artifacts where the change needs them: an API update, a flow, in any language's terms — what is
+      stored, exposed and exchanged, with diagrams.
     - `design-log.md`, why: every concern the grill examined with its verdict, every question the repository
       answered, what each decision rested on.
 3. `/tdd-sdlc:plan-task docs/<n>-<task>/` — writes one `plan.md` per module: classes, tests, ordered
@@ -100,7 +102,8 @@ Four commands. Each writes its files and stops; the next one reads them.
 </p>
 
 What the files look like: [a spec](plugin/skills/design-task/example-spec.md),
-[its design](plugin/skills/design-task/example-design.md), [its log](plugin/skills/design-task/example-design-log.md),
+[an API update](plugin/skills/design-task/example-api-update.md), [a flow](plugin/skills/design-task/example-flow.md),
+[its log](plugin/skills/design-task/example-design-log.md),
 [a plan](plugin/templates/example-plan.md), [its log](plugin/templates/example-plan-log.md).
 What happens when the plan runs — levels, gates, waves: [`docs/implement-plan.md`](docs/implement-plan.md).
 Which agent spawns which: [`docs/agents.md`](docs/agents.md).
@@ -120,7 +123,7 @@ trusted with a test suite — and adds what a spec alone cannot give:
 | requirements, acceptance scenarios | `spec.md`: `RQ01…`, `AC01…`                                                  | every requirement must be proved by a scenario; `design.sh validate` refuses one that is not                                                                  |
 | open questions                     | a `DN` entry in `spec.md` marked `must-decide`                            | answered against the repository first; only what nothing answers reaches you                                                                                  |
 | clarification                      | the grill: `grill-design` for APIs and stores, `grill-frontend` for a UI | an independent agent, a fixed list of concerns, a verdict and a why for each                                                                                  |
-| technical design, research         | `design.md`, `design-log.md`                                             | the design says what is stored, exposed and exchanged, readable by any stack; the log says what each verdict and decision rested on — a file where one exists |
+| technical design, research         | the design artifacts, `design-log.md`                                    | the design says what is stored, exposed and exchanged, readable by any stack; the log says what each verdict and decision rested on — a file where one exists |
 | plan, tasks                        | `plan.md` per module, `plan-log.md` beside it                            | every step starts with a failing test, and cites the acceptance scenario (`AC`) it proves; the plan holds only what binds, the log what was found and recorded |
 
 **Evidence-backed assumptions.** A question the repository answered becomes a Findings row in `design-log.md`,
@@ -172,10 +175,11 @@ Which facts the agents read, who reads each, and what happens when one is absent
 
 ## Requirements
 
-- `bash`, `awk`, `sed`, `git`, `find`, `grep` on `PATH`. On Windows that is Git Bash.
-- `jq`, for the shipped hooks and for `cost.sh` that exit silently without it:
+- `bash` and `git` on `PATH`. On Windows that is Git Bash.
+- `node` 20 or later, for the plugin's scripts and its hooks. With no `node`, or an older one, a script says so
+  and the skill reads the file by hand. The hooks then decide nothing:
   - One hook checks a step agent's assignment and names its work file in the prompt
-  - One refuses a commit message that names a plan step id (`ST01`, `GU05`, …)
+  - One refuses a commit message that names a framework ID (`GU05`, `DN03`, `RL11`, …)
   - One refuses to archive a task while a stub it stabilized is still unimplemented
   - Two record what a run costs ([`docs/cost-recording.md`](docs/cost-recording.md))
   - One allows the plugin's own scripts when **Run the plugin's scripts without asking** is on
@@ -242,7 +246,8 @@ Three plans are shown in full; the rest are counted as `+N`. Turn it off with **
 |-------------------|-----------------------------------------------------------|
 | `skills/<name>/`  | `SKILL.md` and the references only that skill reads       |
 | `agents/`         | every sub-agent a skill spawns; none is for direct use    |
-| `scripts/<name>/` | the reader for one file format, its parser and its README |
+| `scripts/<name>/` | one file format's script, a shim, and its README          |
+| `scripts/src/`    | the scripts' and hooks' code, built into `scripts/dist/`  |
 | `templates/`      | files more than one skill reads; `conventions/` templates |
 | `hooks/`          | the hook wiring and the stage line's hooks module         |
 | `docs/`           | diagrams and reference pages                              |

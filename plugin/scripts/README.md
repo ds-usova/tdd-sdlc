@@ -30,10 +30,10 @@ version.
 | 1 | 0.1.0 | Single-letter ids: `R1`, `A3`, `D2`, `F1`, `Q1`, `B3`, and plan steps `ST01` … `P01`. |
 | 2 | 0.2.0 | Every id has two letters and at least two digits. Each kind has a unique prefix. |
 
-Format 2's prefixes: plan steps `ST RU RI RS GU GI GS PM PI`; spec `RQ AC DN`; design log `DF`; plan `OQ`; plan
-log `RF`; every log's run log `RL`, attempts `AT` and caveats `CV`; findings file `RX DX PX`; backlog `BC BB BR BT BP`;
-fix steps `FS FR FG`; rework steps `WK`; upgrade steps `UP`. A task written in format 1 is migrated by hand - the ids
-renamed in every file of the directory and the line added - or archived as it stands.
+Format 2's prefixes: plan steps `ST RU RI RS GU GI GS PM PI`; spec `RQ AC DN`; design log `DF`; open questions `OQ` in
+any steps-carrying file; plan log `RF`; every log's run log `RL`, attempts `AT` and caveats `CV`; findings file `RX DX
+PX`; backlog `BB BR BT BP`; fix steps `FS FR FG`; rework steps `WK`; upgrade steps `UP`. A task written in format 1 is
+migrated by hand - the ids renamed in every file of the directory and the line added - or archived as it stands.
 
 ## When one cannot run
 

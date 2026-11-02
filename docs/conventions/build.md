@@ -1,14 +1,15 @@
 # [Conventions](../conventions.md) > Build
 
 The exact commands that check the plugin and run its tests. Every command runs from the repository root, in
-Git Bash on Windows or any POSIX shell elsewhere.
+Git Bash on Windows or any POSIX shell elsewhere. `npm install` once fetches the build tools.
 
 ## Commands
 
-- Compile / type-check: `bash -n plugin/scripts/<name>/<name>.sh` parses one script; `claude plugin validate
-  plugin` checks the plugin's manifest, structure and hooks module. There is no compiler.
-- Run a single test class: `bash tests/run.sh <name>`, one case file; several names run several.
-- Run the full test suite: `bash tests/run.sh`, then `claude plugin test plugin` for the mods stage line.
+- Compile / type-check: `npm run typecheck`; `npm run build` writes `plugin/scripts/dist/sdlc.mjs`, which is
+  committed. `claude plugin validate plugin` checks the plugin's manifest, structure and hooks module.
+- Run a single test class: `node --test tests/ts/cases/<name>.test.ts`, or `tests/ts/<name>.test.ts`.
+- Run the full test suite: `npm run check` (typecheck, build, every test), then `claude plugin test plugin` for
+  the mods stage line.
 - Run the architecture-enforcement check: none — the dependency rule is reviewed by hand.
 - Format: none — no formatter is configured.
 - Contract codegen: n/a.
@@ -17,22 +18,21 @@ Git Bash on Windows or any POSIX shell elsewhere.
 
 ## Reading a Run
 
-`tests/run.sh` prints `== <name>` per case file, then one line per check, `ok` or `FAIL`. A `FAIL` shows the
-expected value beside the actual one, or the first lines of a `diff` for a golden file. Each case file ends
-with `<name>: <n> ok, <m> failed`, and the run ends with `all case files passed` or `<k> case file(s) failed`
-and a non-zero exit. The per-check lines are the detail; there is no log file to open.
+`node --test` prints one line per test, `✔` or `✖`, then `ℹ pass` and `ℹ fail` counts, and exits non-zero on a
+failure. A failed test shows the assertion's expected and actual values under `failing tests:`. A stale build
+fails `the committed build matches the source`: run `npm run build`.
 
 ## Module Facts
 
-- The scripts under test are addressed as `$R/scripts/<name>/<name>.sh` inside a case file; `$R` is `plugin/`.
-- A case file needs `jq` on `PATH`, as the hooks do; without it the hooks are silent and their checks fail.
+- The scripts' code is `plugin/scripts/src/`; a test imports it directly, so no build is needed to test it.
+- `node` 24 runs the `.ts` tests as they are; the shipped build targets `node` 18.
 
 ## Dependencies
 
-- Manifest: none. The plugin declares no library. The tools it needs at run time are listed in `README.md`,
-  Requirements, and `plugin/.claude-plugin/plugin.json` carries only the plugin's own version.
-- Lock file: none.
-- Outdated versions: none — there is nothing to list.
+- Manifest: `package.json`, development tools only: `esbuild`, `typescript`, `@types/node`. The plugin ships
+  no library; what it needs at run time is listed in `README.md`, Requirements.
+- Lock file: `package-lock.json`.
+- Outdated versions: `npm outdated`.
 - Vulnerabilities: none — no scanner, nothing to scan.
 - Routine upgrades: n/a.
 - Pinned on purpose: `plugin/scripts/cost/pricing.json`, the offline rates table. It is data, refreshed by

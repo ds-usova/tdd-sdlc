@@ -11,7 +11,8 @@
 
 1. `bash plugin/scripts/cost/cost.sh refresh-pricing`, then commit `plugin/scripts/cost/pricing.json` when it
    changed. It is the rates a report uses offline; a release ships it as it is.
-2. `bash tests/run.sh` and `claude plugin test plugin`, green.
+2. `npm run check` and `claude plugin test plugin`, green. `npm run check` also rebuilds `scripts/dist/sdlc.mjs`.
+   It needs Node 22.18 or later, which runs the `.ts` tests directly; the shipped scripts need Node 20.
 3. `claude plugin validate plugin`
 4. Bump `version` in `plugin/.claude-plugin/plugin.json` and commit it.
 5. `git push`.

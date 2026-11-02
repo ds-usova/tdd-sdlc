@@ -1,8 +1,8 @@
 # fix fixtures
 
-`good/` is a complete repository with one bug at `docs/3-double-charge/`: `bug.md`, `bug-log.md`, `fix.md` with three open steps (FS01, FR01, FG01) and `fix-log.md` with two attempts. `tests/cases/fix.sh` copies it, makes it a git repository and runs every happy-path command against it.
+`good/` is a complete repository with one bug at `docs/3-double-charge/`: `bug.md`, `bug-log.md`, `fix.md` with three open steps (FS01, FR01, FG01) and `fix-log.md` with two attempts. `tests/ts/cases/fix.test.ts` copies it, makes it a git repository and runs every happy-path command against it.
 
-Each `bad/<what-is-wrong>/` holds only the file that differs from `good/`, at the same relative path. The case file copies `good/` again and overlays one variant, then runs `validate` on the fix file.
+Each `bad/<what-is-wrong>/` holds only the file that differs from `good/`, at the same relative path. The test copies `good/` again and overlays one variant, then runs `validate` on the fix file.
 
 | Directory                | What is wrong                                            | Check it drives                                  |
 |--------------------------|----------------------------------------------------------|--------------------------------------------------|

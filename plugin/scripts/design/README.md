@@ -21,8 +21,9 @@ answered by whoever makes it.
 ## Where it lives
 
 It ships **with the skills that use it**, at `scripts/design/` under the plugin root — `${CLAUDE_PLUGIN_ROOT}` once
-installed, `.claude/` in a plain checkout. `design-parse.awk` sits beside it and is found relative to the script, so
-the pair travels together.
+installed, `.claude/` in a plain checkout. `design.sh` is a shim: it runs `scripts/dist/sdlc.mjs`, found relative to it.
+The code is `scripts/src/formats/design.ts`, with `design-parse.ts`, `design-checks.ts` and `design-approval.ts` beside
+it; `npm run build` turns it into `sdlc.mjs`, and `npm run check` tests it.
 
 The **task** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the working
 directory). Once installed, this script runs from a cache directory outside any checkout, so nothing about the
@@ -47,7 +48,8 @@ Run it with bash, from anywhere inside the project:
 | `show <ID>...`  | One decision: its question, `Answer:` and `Basis:`. Several print blank-line separated.                                                   |
 | `validate`      | See [What `validate` checks](#what-validate-checks).                                                                                      |
 
-Exit codes: **0** done, **1** no such entry, not settled, not approved, or `validate` found problems, **2** bad usage.
+Exit codes: **0** done, **1** no such entry, not settled, not approved, or `validate` found problems, **2** bad usage,
+**70** an internal error.
 
 A task is addressed by its directory or any Markdown file directly inside it. The spec and log are found beside
 that file; `--file` is accepted for either. Without one, the single `docs/<n>-<task>/` in flight is used. An
@@ -110,14 +112,19 @@ Solution**, concerns, findings. The counts are a mirror, not a gate: a task carr
 split into one task per subject (`design-task`, **One Subject per Task**), and the counts are what show the moment
 to do it.
 
-Placeholder values — empty, `-`, `—`, `TBD`, `N/A` — count as unfilled, the same set `plan.sh` rejects in a
-`given:`/`when:`/`then:`.
+Placeholder values — empty, `-`, `—`, `TBD`, `N/A`, in any case — count as unfilled.
 
 ### Portability
 
-The constraints are `plan.sh`'s, for the same reasons: **`bash`, `awk`, `sed`, `git`, `find`** and nothing else, no
-GNU-only spellings, strict POSIX awk (checked with `gawk --posix`), Git Bash on Windows, `*.sh` and `*.awk` pinned
-to LF in `.gitattributes`, and `design.sh` committed with mode `755`. `bash design.sh …` works either way.
+It runs on macOS, Linux and Windows. What that costs:
+
+- **`bash`, `node` (20 or later) and `git`** — nothing else. `sdlc.mjs` uses Node's standard library only.
+  Without `node`, or with an older one, the script says so and exits 127, which the skill treats as an absent script.
+- **`approve` writes through a sibling temp file**, so a failed write never leaves half a file. A CRLF spec stays
+  CRLF, and hashes the same as an LF one.
+- **Windows** needs a **Git Bash** prompt for the shim.
+- `*.sh` must be pinned to LF in `.gitattributes` — a CRLF checkout fails on the first line — and `design.sh` must
+  be committed with mode `755`, or a Unix clone cannot run it. `bash design.sh …` works either way.
 
 The allow rule is the plan reader's, in the same shape. Its **Portability** section says what `<root>` is, why
 the quoted spelling is allowed too, and when no rule is needed:

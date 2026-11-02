@@ -140,10 +140,10 @@ The `Rates:` line stands in the report's header. `cost.sh report` prints it afte
 skill that ran it shows the person what the command printed.
 
 The pages are `platform.claude.com/docs/en/about-claude/pricing.md` and
-`platform.claude.com/docs/en/models/overview.md`, served as markdown. `scripts/cost/pricing-parse.awk` reads
-the pricing page's model table and the models page's comparison table: a model's id, alias and context window
-come from the models page where it lists the model, else the id is derived from the name and the window is
-unknown, rendered `—`.
+`platform.claude.com/docs/en/models/overview.md`, served as markdown. `scripts/src/cost/pricing-pages.ts` fetches them
+with `curl`. It reads the pricing page's model table and the models page's comparison table: a model's id, alias and
+context window come from the models page where it lists the model, else the id is derived from the name and the window
+is unknown, rendered `—`.
 
 ### Times
 
@@ -186,9 +186,9 @@ Three hooks, registered by the plugin in `hooks/hooks.json`, and one script.
 1. **`PreToolUse` on Agent** (`scripts/hooks/validate-agent-assignment.sh`) recognizes step-carrying framework
    implementation agents. It derives their workflow, work file and assigned IDs from the Agent input, prepends
    the normalized assignment header and rejects an assignment it cannot resolve. Other agents pass unchanged.
-2. **`PreToolUse` on Bash** (`scripts/hooks/map-session-to-task.sh`) watches for a call to a framework
-   script — `plan.sh`, `fix.sh`, `rework.sh`, `upgrade.sh`, `design.sh`, `cost.sh` — that names a task
-   directory. It writes that directory to `.git/tdd-sdlc/sessions/<session>`, with the session's transcript
+2. **`PreToolUse` on Bash and PowerShell** (`scripts/hooks/map-session-to-task.sh`) watches for a call to a framework
+   script — `plan.sh`, `fix.sh`, `rework.sh`, `upgrade.sh`, `design.sh`, `findings.sh`, `cost.sh` — that names a
+   task directory. It writes that directory to `.git/tdd-sdlc/sessions/<session>`, with the session's transcript
    path, the time of the first such call, the time of the latest and the machine's UTC offset at the latest.
    Every skill makes such a call before it
    spawns anything, so a framework session is always mapped. A session that never makes one is not a framework
@@ -207,7 +207,7 @@ Three hooks, registered by the plugin in `hooks/hooks.json`, and one script.
    is priced from the rates table ([above](#where-the-rates-come-from)), and the `Rates:` line follows both
    output paths on stdout. The reports are snapshots; running the command again recomputes them.
 
-All three hooks are silent without `jq`, like the other hooks.
+All three hooks are silent without `node`, like the other hooks.
 
 ### One line per agent
 
@@ -227,7 +227,7 @@ All three hooks are silent without `jq`, like the other hooks.
 | `active`   | `seconds` less the idle windows                                             | the transcript         |
 | `idle`     | the idle windows, each a `[from, to]` pair of timestamps, in order          | the transcript         |
 | `activity` | bounded model, tool, waiting and unknown intervals                         | the transcript         |
-| `offset`   | the machine's UTC offset when the hook fired, as `date +%z` prints it       | the hook               |
+| `offset`   | the machine's UTC offset when the hook fired, as `+HHMM`       | the hook               |
 | `plan`     | the plan path the agent was spawned with, where its prompt names one        | the transcript         |
 | `assignment` | workflow, work file, item IDs, basis, a relaunch's reason, prompt sizes  | the launch prompt      |
 | `usd`      | Copilot only: `read`, `write`, `out` dollars; absent if a call is unpriced  | Copilot's prices       |

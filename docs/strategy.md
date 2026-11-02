@@ -67,8 +67,8 @@ other absent fact.
 Each step writes its artifact and stops. The next step reads the artifact instead of the conversation.
 
 - A feature uses `spec.md`, optional design artifacts, `design-log.md`, `plan.md` and `plan-log.md`.
-- A rework uses `rework.md` and `rework-log.md`.
-- An upgrade uses `upgrade.md` and `upgrade-log.md`.
+- A rework uses `rework.md`, a `steps.md` per module, and a log beside each.
+- An upgrade uses `upgrade.md`, a `steps.md` per module, and a log beside each.
 - A bug fix uses `bug.md`, then `fix.md`, each with its log.
 
 An answer given in chat counts only after it is written into the owning file. A fresh session must be able to
@@ -172,11 +172,11 @@ decides that the whole task is complete.
 Ceremony that costs more than a change will be bypassed. That creates recorded changes and unrecorded changes,
 which is the drift the framework exists to prevent.
 
-The user chooses the workflow by one measure: **how many new assertions prove the change**.
+Three things make a change a feature rather than a small change:
 
-- One assertion is a small change.
-- More than one assertion is a feature.
-- A moved contract is always a feature because its dependants pay the cost.
+- more than one new assertion proves it;
+- it touches a second module;
+- it moves a contract - a schema, an API, a boundary - because its dependants pay the cost.
 
 The chosen skill decides the consequences, including spec amendments, test feasibility and which tests run. It
 writes those decisions into the task artifacts.
@@ -217,9 +217,6 @@ still under `docs/` is itself the record of an unfinished run.
 - **A performance entry closes by its own run**
   - **Rule:** only the run started from it reruns the test and closes it.
   - **Why:** closing on any run that happened to measure it taxed every close with a scan of all open entries.
-- **No migration**
-  - **Rule:** an old-format file keeps its rows. New entries go below in the new format.
-  - **Why:** rewriting a live backlog by hand is work nobody asked for.
 
 ### Reopening an archive
 
@@ -254,7 +251,7 @@ lands.
 | `ST` `RU` `RI` `RS` `GU` `GI` `GS` `PM` `PI` | plan steps | `plan.md` | plan |
 | `OQ` | open question | any steps-carrying file | file |
 | `RF` | review finding | `plan-log.md` | plan |
-| `RL` `AT` | run-log entry, attempt | every log | log |
+| `RL` `AT` `CV` | run-log entry, attempt, caveat | every log | log |
 | `FS` `FR` `FG` | fix steps: stabilize, red, green | `fix.md` | file |
 | `WK` | rework step | `rework.md`, `steps.md` | file |
 | `UP` | upgrade step | `upgrade.md`, `steps.md` | file |
@@ -333,13 +330,8 @@ File format numbers and their changes live in
 
 ### Deterministic safeguards
 
-- **Launch-derived assignment telemetry**
-  - **Rule:** the `Agent` hook derives assignment telemetry from the launch prompt.
-  - **Why:** every implementation spawn already carries its work. A separate logging command is easy to forget.
-  - **Join:** the stop hook attaches the normalized assignment to the real agent ID.
-
 - **Stage line from existing records**
-  - **Rule:** the stage line takes each agent's plan from its `Work file:` header and the percent from the work
+  - **Rule:** the stage line takes each agent's work file from its `Work file:` header and the percent from that
     file's ticks.
   - **Why:** both already exist for other guardrails. A second progress record could drift from the file.
   - **Where:** the band above the prompt. The terminal draws a plugin's status line as a warning, `⚠` and the
@@ -353,7 +345,7 @@ File format numbers and their changes live in
 
 - **Recoverable script refusal**
   - **Rule:** a refused or absent plugin script never stops a run.
-  - **Why:** the operator may choose not to execute plugin scripts on their machine.
+  - **Why:** the operator may decline plugin scripts on their machine, or `node` may be absent.
   - **Fallback:** continue by hand, record the lost guardrail once and do not retry the declined call.
 
 - **Opt-in script allowance**
@@ -374,6 +366,13 @@ File format numbers and their changes live in
     Git for Windows runs its own bash from either shell.
   - **Trade-off:** the alias runs from the repository's top level, so the allow hook refuses it when the project
     is a folder inside a larger repository.
+
+- **One TypeScript reader behind every script**
+  - **Rule:** the scripts and hooks are TypeScript on Node, one shared reader for every work file, a config per
+    format. Each `.sh` is a shim; `scripts/dist/sdlc.mjs` is the committed build.
+  - **Why:** one reader means a rule fixed once holds for every format. Tests call functions in one process.
+  - **Committed build:** an installed plugin gets no build step. `tools/build.mjs --check` fails a stale build.
+  - **Trade-off:** `node` 20 is a requirement.
 
 ### Proportional cost
 
@@ -416,7 +415,8 @@ File format numbers and their changes live in
 
 - **A step agent reads its own steps**
   - **Rule:** an orchestrator puts the step IDs on a `Steps:` line and names the work file. The agent reads the
-    steps with the script's `show`. The hook assigns only the IDs on that line.
+    steps with the script's `show`. The `Agent` hook derives the assignment from that line and the work file, and
+    denies a spawn it cannot derive. The stop hook joins the assignment to the agent's ID.
   - **Why:** a pasted step passed through the orchestrator twice: read into its context, then written out again
     as output, the dearest tokens.
   - **Trade-off:** one more script call in each agent.
