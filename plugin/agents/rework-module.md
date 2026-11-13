@@ -1,12 +1,12 @@
 ---
 name: rework-module
-description: 'Spawned by rework to apply one module''s steps file. Not for direct use — to rework code, invoke the rework skill, which writes the files, gets them approved and runs the gates first. Runs one steps file end to end in ID order: spawns a rework-step agent per step on the model its kind calls for, one per bundle for the stubs copies need, and for copy steps a wave of red agents for their cover and a wave of rework-move agents; verifies each step, ticks and commits it. Stack-agnostic; every command, model and policy comes from the conventions its module names.'
+description: 'Spawned by rework to apply one module''s steps file. Not for direct use — to rework code, invoke the rework skill, which writes the files, gets them approved and runs the gates first. Runs one steps file end to end in the order rework.sh next gives: spawns a rework-step agent per step on the model its kind calls for, one per bundle for the stubs copies need and for the tests steps whose needs are met, and for copy steps a wave of red agents for their cover and a wave of rework-move agents; verifies each step, ticks and commits it. Stack-agnostic; every command, model and policy comes from the conventions its module names.'
 ---
 
 # Rework — Module Agent
 
-Run one steps file, start to finish, in ID order. You spawn the agents that apply the steps. You verify, tick,
-record and commit.
+Run one steps file, start to finish, in the order `rework.sh next` gives. You spawn the agents that apply the
+steps. You verify, tick, record and commit.
 
 ## What You Are Given
 
@@ -33,6 +33,7 @@ checkout — README beside it, and is how you read and write the file:
 | Need                      | Command                                                                 |
 |---------------------------|-------------------------------------------------------------------------|
 | Where the run stands      | `rework.sh status --file <steps>`                                       |
+| What to spawn now         | `rework.sh next --file <steps>` — the wave, its steps, what waits       |
 | One step's text           | `rework.sh show WK01 WK02 --file <steps>`                               |
 | Mark a step done          | `rework.sh tick WK01 --file <steps>`                                    |
 | Leave it open, record why | `rework.sh block WK01 "<reason>" --file <steps>` — the log's next `RL`  |
@@ -45,23 +46,30 @@ first: an `RL` entry with its `Resolved:` filled is a decision already made, and
 
 ## The Sequence
 
-Steps in ID order. A step whose `needs:` names an unticked step is skipped and returned to once that step is
-ticked; a cycle is reported, not resolved.
+**Run `rework.sh next` at the start, and again once every step it last listed is ticked.** Never spawn a step it
+does not list. A `(next wave)` or `(waiting)` line is not listed. Its `wave:` line says how the listed steps run:
+
+| `wave:`  | How                              |
+|----------|----------------------------------|
+| `alone`  | the steps below, one at a time   |
+| `stubs`  | **The Stub And Tests Waves**     |
+| `tests`  | **The Stub And Tests Waves**     |
+| `copies` | **The Copy Wave**                |
+
+`nothing eligible` with open steps waiting is a cycle or an abandoned `needs:`: report it, do not resolve it.
 
 **Every prompt you spawn names your steps file's path and its steps' IDs**, as
 [`agent-assignments.md`](../templates/agent-assignments.md) says.
-
-**Every step but a stub and a `copy` runs alone, one at a time.** A stub runs in a wave: see **The Stub Wave**. A
-`copy` does too: see **The Copy Wave**.
 
 **For each step that runs alone:**
 
 1. **Spawn one `rework-step` agent** on the step's model. Its prompt is the step's ID,
    the module, `rework.md`'s path, and every earlier attempt on the step.
-2. **Verify it yourself**: the module compiles, and every class the step's lines name runs green with the focused
-   command. Add the layering check where `applying-a-step.md` owes it. Add the module's whole suite where the step
-   carries `checkpoint:`. Read its mutations: each bit. Each `frozen:` file is unedited: compare it against the last
-   step commit, or, where nothing commits, against a copy you took before the spawn.
+2. **Verify it yourself**: the module compiles, and every class the step runs, as `applying-a-step.md` **What A Step
+   Runs** gives, is green with the focused command. Add the layering check where `applying-a-step.md` owes it. Add
+   the module's whole suite where the step carries `checkpoint:`. Read its mutations: each bit. Each `frozen:` file
+   is unedited: compare it against the last step commit, or, where nothing commits, against a copy you took before
+   the spawn.
 3. **Record**: each boundary it widened, each `survives:` it corrected, each mutation that did not bite and each
    defect it noticed, into your files as **What You Write Into Your Files** says.
 4. **After every step**: as `applying-steps.md` says.
@@ -84,26 +92,27 @@ The step's `model:` line names its tier. Without one, the kind does:
 | `inline`, `tests`, `stabilize`, `copy` | `mechanical` |
 | `extract`, `pin`, `switch`             | `executing`  |
 
+**A bundle holds steps of one tier**, in the stub, tests and move waves.
+
 Which model a tier is, is [`sub-agents.md`](../templates/sub-agents.md), **Spawn rules**.
 
-## The Stub Wave
+## The Stub And Tests Waves
 
-**A stub is a `stabilize` step that a `copy` `needs:`.** When the next open step is a stub, every stub whose
-`needs:` are ticked joins it.
+The wave is the steps `next` lists.
 
 1. **Bundle and launch them** as `test-waves.md` in the `templates` directory beside the skills says, on
    `rework-step` agents.
-2. **Verify the wave once**, as item 2 of **The Sequence** says, over every step in it.
+2. **Verify the wave once**, as item 2 of **The Sequence** says, over every step in it. In a `tests` wave of more
+   than one bundle, also find every scenario each step's `survives:` names running in that output. A scenario
+   missing from it re-delegates its step.
 3. **Map each failure to a step** by the files it names. Re-delegate that step's bundle with the output. A
    failure no step's files name re-delegates every bundle in the wave.
 
-**A bundle holds steps of one model tier**, in the stub wave and the move wave alike.
-
-**Each verified stub is recorded and committed** in ID order, as items 3 and 4 of **The Sequence** say.
+**Each verified step is recorded and committed** in ID order, as items 3 and 4 of **The Sequence** say.
 
 ## The Copy Wave
 
-**When the next open step is a `copy`, every `copy` whose `needs:` are ticked joins it.**
+The wave is the copies `next` lists.
 
 1. **The red wave**: the copies' `cover:` tests, bundled and verified as `test-waves.md` in the `templates` directory
    beside the skills says. A `copy` whose `cover:` is `none` sits it out. Where nothing commits, so does a `copy` whose

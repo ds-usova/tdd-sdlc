@@ -18,16 +18,17 @@ The third reason is a copy. A `copy` step promises the body arrives unrewritten,
 there. It does not look at lines the copy added around them, such as a declaration or an import. A line rewritten on the
 way is what it catches.
 
-There is no scheduling command. Steps run in ID order, and `needs:` only says which earlier work a run depends
-on, so there is nothing for a `next` to compute.
+The fourth reason is scheduling. Which steps may start together was once left to the module agent reading its
+own prose. In one rework it ran ten `tests` steps on separate files one after another, each with a 2–4 minute
+test run. `next` computes the wave from the `needs:` lines and the kinds, so the agent no longer judges it.
 
 ## Where it lives
 
 It ships **with the skill that uses it**, at `scripts/rework/` under the plugin root —
 `${CLAUDE_PLUGIN_ROOT}` once installed, `.claude/` in a plain checkout. `rework.sh` is a shim: it runs
 `scripts/dist/sdlc.mjs`, found relative to it. The code is `scripts/src/formats/rework.ts`, with `rework-moved.ts`
-beside it, on the shared reader in `scripts/src/core/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check`
-tests it.
+and `rework-next.ts` beside it, on the shared reader in `scripts/src/core/`; `npm run build` turns it into
+`sdlc.mjs`, and `npm run check` tests it.
 
 The **rework file** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the
 working directory). Once installed, this script runs from a cache directory outside any checkout, so nothing
@@ -47,6 +48,13 @@ Run it with bash, from anywhere inside the project:
 | Command             | Effect                                                                                     |
 |---------------------|--------------------------------------------------------------------------------------------|
 | `status`            | Done/total, the IDs still open, and the IDs abandoned.                                     |
+| `next`              | What to spawn now. The first open step whose `needs:` are ticked picks the wave: `stubs`  |
+|                     | (a `stabilize` a `copy` needs), `tests` or `copies` lists every such step of that kind;   |
+|                     | any other kind is listed alone. A `tests` wave stops at the next ready step of another     |
+|                     | kind: a `tests` step may lean on an earlier step without saying so. A step sharing a path  |
+|                     | with an earlier one in the wave is held back as `(next wave)`. Then each open step still   |
+|                     | waiting, and on what. A `needs:` in another file is `shared/steps.md`'s, which runs first, |
+|                     | so it counts as met.                                                                       |
 | `show <ID>...`      | One step: its header and everything indented under it. Several print blank-line separated. |
 | `tick <ID>...`      | Mark the steps done. Every ID is resolved before any is written; one already ticked is     |
 |                     | reported as `already ticked: <ID>` and left as it is.                                      |

@@ -1,8 +1,7 @@
 # Test Waves
 
 How `implement-plan-module` turns eligible RED or GREEN steps into parallel test-step agents and verifies their
-result. A rework's stub, red and move waves follow it too: there
-step ID order stands in for plan order.
+result. A rework's stub, tests, red and move waves follow it too: there step ID order stands in for plan order.
 
 ## Bundling
 

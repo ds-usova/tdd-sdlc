@@ -231,11 +231,11 @@ test('and names the option', () => {
 });
 
 test('an unknown command exits 2', () => {
-  assert.equal(rw(good(), 'next', SF).code, 2);
+  assert.equal(rw(good(), 'upcoming', SF).code, 2);
 });
 
 test('and names the command', () => {
-  assert.match(rwAll(good(), 'next', SF), /^unknown command 'next'/m);
+  assert.match(rwAll(good(), 'upcoming', SF), /^unknown command 'upcoming'/m);
 });
 
 // --- what validate guards. Each variant is a fresh copy of good/ with the file from bad/<name>/ laid over it.

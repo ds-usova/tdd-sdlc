@@ -104,8 +104,8 @@ after any answer or re-classification written in Phase 2.
 2. **One `rework-module` agent per steps file, concurrently**, spawned and waited for as
    [`templates/sub-agents.md`](../../templates/sub-agents.md) says, capped and given its model by what the conventions
    say about the cap on concurrent agents and the models, the default there where they say nothing; each handed its
-   file's path, its module, what the shared file disabled in its module, and `rework.md`. It runs its steps in ID order
-   and returns finished or blocked. Its blocked return is never escalated. A blocked return is
+   file's path, its module, what the shared file disabled in its module, and `rework.md`. It runs its steps in the order
+   `rework.sh next` gives and returns finished or blocked. Its blocked return is never escalated. A blocked return is
    [`templates/sub-agents.md`](../../templates/sub-agents.md), **A blocked return**.
 
 **A sub-agent reads its steps itself**, as [`agent-assignments.md`](../../templates/agent-assignments.md) says.

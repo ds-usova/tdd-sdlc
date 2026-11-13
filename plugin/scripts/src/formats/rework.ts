@@ -9,6 +9,7 @@ import { crossFilePaths, field } from '../core/checklist.ts';
 import { SEP, bare } from '../core/text.ts';
 import type { FromRange } from './rework-moved.ts';
 import { moved, parseFrom, rangeProblem } from './rework-moved.ts';
+import { next } from './rework-next.ts';
 
 const TIERS = ['mechanical', 'executing', 'deciding'];
 
@@ -113,6 +114,7 @@ function edits(step: Step): string[] {
 
 const USAGE = `Usage:
   <plugin>/scripts/rework/rework.sh status   [--file <rework>] [--log <log>]
+  <plugin>/scripts/rework/rework.sh next     [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh show     <ID>... [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh tick     <ID>... [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh block    <ID> <note> [--file <rework>] [--log <log>]
@@ -121,6 +123,12 @@ const USAGE = `Usage:
 
 Commands:
   status    Done/total, the IDs still open, and the IDs abandoned.
+  next      What to spawn now. The first open step whose "needs:" are all ticked picks the wave:
+            stubs (a stabilize a copy needs), tests, or copies list every such step of that wave;
+            any other kind is listed alone, as "wave: alone". A tests wave stops at the next ready
+            step of another kind. A step sharing a path with an earlier one in the wave is held
+            back, as "(next wave)". Then each open step still waiting, and on what. A "needs:" in
+            another file counts as met.
   show      One step: its header and everything indented under it. Several IDs print in order,
             separated by a blank line.
   tick      Mark the steps done. Several IDs are one batch: all are resolved before any is written,
@@ -146,11 +154,11 @@ in one call; a step named with its file ("shared/steps.md · WK01") is not resol
 Exit codes: 0 done - 1 nothing matched or validate found problems - 2 bad usage - 3 moved could not check -
 70 an internal error.`;
 
-export const rework: Cli<'moved'> = {
+export const rework: Cli<'moved' | 'next'> = {
   noun: 'rework',
   mainFile: 'rework.md',
   dirFiles: ['rework.md', 'steps.md'],
   usage: USAGE,
   spec,
-  extra: { moved },
+  extra: { moved, next },
 };

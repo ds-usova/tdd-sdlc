@@ -145,7 +145,7 @@ test('validate of the directory counts each file', () => {
 test('usage errors exit 2', () => {
   const dir = fixture('rework/good');
   assert.equal(sdlc(dir, 'rework', 'status', '--flie', SF).code, 2);
-  assert.equal(sdlc(dir, 'rework', 'next', SF).code, 2);
+  assert.equal(sdlc(dir, 'rework', 'upcoming', SF).code, 2);
 });
 
 test('tick and validate take a --file written with backslashes', () => {

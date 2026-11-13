@@ -108,8 +108,10 @@ with a `cover:` names its test class under `test-files:`**: the red agent writes
 `needs:` every `copy` it delegates to. `extract` moves into a class that already exists. **A `copy`'s `cover:` calls the
 new class itself**: a unit test, or an integration test that drives the class directly. Never a system test.
 
-**Steps are numbered in the order they run.** Splitting a class numbers every stub first, then every `copy`, then every
-`switch`. **No step before a `copy` edits its `from:` file**; a step on that file comes after the last `switch` from it.
+**Steps are numbered in the order they run.** Stubs, `tests` steps and copies whose `needs:` are met run together,
+as `rework.sh next` lists them. **A step that relies on any earlier step names it in `needs:`.** Splitting a class
+numbers every stub first, then every `copy`, then every `switch`. **No step before a `copy` edits its `from:` file**;
+a step on that file comes after the last `switch` from it.
 
 **`checkpoint:` is written only where a step's reach cannot be named** — a signature most of the module calls, a
 fixture whose users a name search cannot find. A step that names its reach needs none.

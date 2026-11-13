@@ -789,10 +789,10 @@ function appendRunLogEntry(io, log, id, note, lastEntry) {
     raw2.push("", "## Run Log");
     start2 = raw2.length - 1;
   }
-  let next2 = raw2.findIndex((l, i) => i > start2 && clean(l).startsWith("## "));
-  if (next2 < 0) next2 = raw2.length;
+  let next3 = raw2.findIndex((l, i) => i > start2 && clean(l).startsWith("## "));
+  if (next3 < 0) next3 = raw2.length;
   let insertAfter = start2;
-  for (const [i, line2] of raw2.entries()) if (i > start2 && i < next2 && clean(line2).trim() !== "") insertAfter = i;
+  for (const [i, line2] of raw2.entries()) if (i > start2 && i < next3 && clean(line2).trim() !== "") insertAfter = i;
   const label = `RL${pad2(lastEntry + 1)}`;
   raw2.splice(insertAfter + 1, 0, "", `- **${label} (${id}):** ${note}`, "  - Resolved:");
   writeLines(io, log, raw2);
@@ -1171,7 +1171,7 @@ function projectFiles(root) {
   if (listing === null) return null;
   return listing.split("\0").filter((f) => f !== "" && !f.startsWith("docs/")).sort();
 }
-function treeHash(root, paths) {
+function treeHash(root, paths2) {
   const dir = gitDir(root);
   if (dir === null) return null;
   const index = `${dir}/index.plan-tmp.${process.pid}`;
@@ -1184,7 +1184,7 @@ function treeHash(root, paths) {
   removeIndex();
   try {
     const env = { ...process.env, GIT_INDEX_FILE: index };
-    if (git(root, ["add", "-A", "--", ...paths], { env }) === null) return null;
+    if (git(root, ["add", "-A", "--", ...paths2], { env }) === null) return null;
     return git(root, ["write-tree"], { env })?.trim() ?? null;
   } finally {
     removeIndex();
@@ -3798,20 +3798,20 @@ var FindingsReader = class {
     this.problems.push(`${this.name}:${this.lineNo}: ${msg}`);
   }
   /** "## <section>" names a known section, once, after the ones before it in the fixed order. */
-  sectionHeading(next2) {
+  sectionHeading(next3) {
     this.finishSection();
-    if (!rankOf(next2)) {
-      this.problem(`unknown section '${next2}'`);
+    if (!rankOf(next3)) {
+      this.problem(`unknown section '${next3}'`);
       this.section = "";
       this.table = null;
       return;
     }
-    if (this.seenSections.has(next2)) this.problem(`duplicate section '${next2}'`);
-    if (rankOf(next2) <= this.lastRank) this.problem(`section '${next2}' is out of order`);
-    this.seenSections.add(next2);
-    this.lastRank = rankOf(next2);
-    this.section = next2;
-    this.table = tableSectionNamed(next2) ?? null;
+    if (this.seenSections.has(next3)) this.problem(`duplicate section '${next3}'`);
+    if (rankOf(next3) <= this.lastRank) this.problem(`section '${next3}' is out of order`);
+    this.seenSections.add(next3);
+    this.lastRank = rankOf(next3);
+    this.section = next3;
+    this.table = tableSectionNamed(next3) ?? null;
     this.entries = 0;
     this.header = false;
     this.separator = false;
@@ -5452,8 +5452,8 @@ function stubsLeft(io, logLines, target = "") {
   }
   return left;
 }
-function recordStubs(io, log, paths, marker) {
-  const rels = paths.map((f) => {
+function recordStubs(io, log, paths2, marker) {
+  const rels = paths2.map((f) => {
     if (!exists(io, f)) die(`no such file: ${f}`);
     return repoRelative(io, f, false);
   });
@@ -5499,10 +5499,10 @@ function checkStubs(io, log) {
 // plugin/scripts/src/formats/plan-suite.ts
 var SUITE = "## Suite Runs";
 function suiteRun(flags) {
-  const { stage, total, skipped, verdict, paths } = flags;
+  const { stage, total, skipped, verdict, paths: paths2 } = flags;
   if (!stage || !total || !skipped || !verdict) die("record needs --stage, --total, --skipped and --verdict");
   if (verdict !== "green" && verdict !== "red") die("--verdict is green or red");
-  return { stage, total: wholeNumber("--total", total), skipped: wholeNumber("--skipped", skipped), verdict, paths };
+  return { stage, total: wholeNumber("--total", total), skipped: wholeNumber("--skipped", skipped), verdict, paths: paths2 };
 }
 function wholeNumber(flag, value) {
   if (!/^[0-9]+$/.test(value)) die(`${flag} takes a whole number`);
@@ -5529,7 +5529,7 @@ var ENTRY2 = /^- (.*) · tree ([0-9a-f]*) · total ([^ ]*) · skipped ([^ ]*) ·
 function parseEntry(line2) {
   const m = ENTRY2.exec(line2);
   if (!m) return `'${line2}' is not a Suite Runs entry - suite record writes them`;
-  const [, stage = "", hash = "", total = "", skipped = "", verdict = "", paths = ""] = m;
+  const [, stage = "", hash = "", total = "", skipped = "", verdict = "", paths2 = ""] = m;
   for (const [name, value] of [["total", total], ["skipped", skipped]]) {
     if (!/^[0-9]+$/.test(value)) return `the Suite Runs entry's ${name} '${value}' is not a whole number`;
   }
@@ -5540,7 +5540,7 @@ function parseEntry(line2) {
     total: Number(total),
     skipped: Number(skipped),
     verdict,
-    paths: paths.split(",").map((p) => p.trim()).filter((p) => p)
+    paths: paths2.split(",").map((p) => p.trim()).filter((p) => p)
   };
 }
 function entries(io, log) {
@@ -6189,6 +6189,73 @@ function printRange(io, id, r, m) {
   }
 }
 
+// plugin/scripts/src/formats/rework-next.ts
+var ID2 = /WK[0-9]+/g;
+function needs(step) {
+  return step.fields.filter((f) => f.name === "needs").flatMap((f) => localRefs(f.value, ID2));
+}
+function paths(step) {
+  return step.fields.filter((f) => f.name === "files" || f.name === "test-files").flatMap((f) => [f.value, ...f.items]).filter((v) => v !== "").map(bare);
+}
+function waveOf(step, stubs2) {
+  if (step.kind === "stabilize" && stubs2.has(step.id)) return "stubs";
+  if (step.kind === "tests") return "tests";
+  if (step.kind === "copy") return "copies";
+  return "alone";
+}
+function waveFrom(ready, stubs2) {
+  const [first] = ready;
+  if (first === void 0) return { wave: "alone", spawn: [], held: [] };
+  const wave = waveOf(first, stubs2);
+  if (wave === "alone") return { wave, spawn: [first], held: [] };
+  const spawn = [];
+  const held = [];
+  const owner = /* @__PURE__ */ new Map();
+  for (const st of ready) {
+    if (waveOf(st, stubs2) !== wave) {
+      if (wave === "tests") break;
+      continue;
+    }
+    const shared = paths(st).find((p) => owner.has(p));
+    if (shared !== void 0) {
+      held.push(`  (next wave) ${st.id} shares ${shared} with ${owner.get(shared)}`);
+      continue;
+    }
+    for (const p of paths(st)) owner.set(p, st.id);
+    spawn.push(st);
+  }
+  return { wave, spawn, held };
+}
+function next2(s, args) {
+  if (args.length) die(`next takes no IDs: ${args.join(" ")}`);
+  const { steps, byId } = s.parsed();
+  const stubs2 = new Set(steps.filter((st) => st.kind === "copy").flatMap(needs));
+  const open = steps.filter((st) => !st.ticked && !st.abandoned);
+  if (open.length === 0) {
+    s.io.out("every step is ticked or abandoned");
+    return 0;
+  }
+  const blockers = (st) => needs(st).filter((id) => !byId.get(id)?.ticked);
+  const ready = open.filter((st) => blockers(st).length === 0);
+  const lines = readLines(s.io, s.file);
+  const header = (st) => (lines[st.start - 1] ?? "").replace(/^- \[[ xX]\] /, "");
+  if (ready.length === 0) {
+    s.io.out("nothing eligible - every open step waits on another");
+  } else {
+    const { wave, spawn, held } = waveFrom(ready, stubs2);
+    s.io.out(`wave: ${wave}`);
+    for (const st of spawn) s.io.out(header(st));
+    for (const line2 of held) s.io.out(line2);
+  }
+  for (const st of open) {
+    const on = blockers(st);
+    if (on.length === 0) continue;
+    const named = on.map((id) => byId.get(id)?.abandoned ? `${id} (abandoned)` : id);
+    s.io.out(`  (waiting) ${st.id} after ${named.join(", ")}`);
+  }
+  return 0;
+}
+
 // plugin/scripts/src/formats/rework.ts
 var TIERS = ["mechanical", "executing", "deciding"];
 var ID_PREFIXES5 = ["WK"];
@@ -6281,6 +6348,7 @@ function edits(step) {
 }
 var USAGE6 = `Usage:
   <plugin>/scripts/rework/rework.sh status   [--file <rework>] [--log <log>]
+  <plugin>/scripts/rework/rework.sh next     [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh show     <ID>... [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh tick     <ID>... [--file <rework>] [--log <log>]
   <plugin>/scripts/rework/rework.sh block    <ID> <note> [--file <rework>] [--log <log>]
@@ -6289,6 +6357,12 @@ var USAGE6 = `Usage:
 
 Commands:
   status    Done/total, the IDs still open, and the IDs abandoned.
+  next      What to spawn now. The first open step whose "needs:" are all ticked picks the wave:
+            stubs (a stabilize a copy needs), tests, or copies list every such step of that wave;
+            any other kind is listed alone, as "wave: alone". A tests wave stops at the next ready
+            step of another kind. A step sharing a path with an earlier one in the wave is held
+            back, as "(next wave)". Then each open step still waiting, and on what. A "needs:" in
+            another file counts as met.
   show      One step: its header and everything indented under it. Several IDs print in order,
             separated by a blank line.
   tick      Mark the steps done. Several IDs are one batch: all are resolved before any is written,
@@ -6319,7 +6393,7 @@ var rework = {
   dirFiles: ["rework.md", "steps.md"],
   usage: USAGE6,
   spec: spec2,
-  extra: { moved }
+  extra: { moved, next: next2 }
 };
 
 // plugin/scripts/src/formats/upgrade.ts
@@ -6883,8 +6957,8 @@ function checkAssignment(agent, prompt, a, inRoot) {
   return { items, reason: reason2 };
 }
 function derive(agent, prompt, inRoot) {
-  const paths = [...new Set(docsPaths(prompt, WORK_FILES))];
-  const named = (file) => paths.filter((p) => new RegExp(`/(${file})\\.md$`).test(p));
+  const paths2 = [...new Set(docsPaths(prompt, WORK_FILES))];
+  const named = (file) => paths2.filter((p) => new RegExp(`/(${file})\\.md$`).test(p));
   const steps = (main2) => named("steps").length > 0 ? named("steps") : named(main2);
   let workflow;
   let candidates;
@@ -6961,7 +7035,7 @@ function specOf(workflow) {
 import { readFileSync as readFileSync11 } from "node:fs";
 import { isAbsolute as isAbsolute4 } from "node:path";
 var BACKLOG_PREFIXES = ["BB", "BR", "BT", "BP"];
-var ID2 = new RegExp(`^(${[
+var ID3 = new RegExp(`^(${[
   ...ID_PREFIXES4,
   ...ID_PREFIXES,
   ...LOG_PREFIXES,
@@ -7005,7 +7079,7 @@ function commitMessageIds(command, readFile) {
   }
   if (/<<|@['"]/.test(command)) messages.push(...lines.slice(1));
   const words = messages.flatMap((m) => m.split(/[^A-Za-z0-9_]/));
-  return [...new Set(words.filter((w) => ID2.test(w)))];
+  return [...new Set(words.filter((w) => ID3.test(w)))];
 }
 
 // plugin/scripts/src/hooks/session-map.ts
