@@ -128,9 +128,6 @@ Making any of it work again is the module plan's job.
 **Spec:** [<task name>](../spec.md)
 ```
 
-The plan is finished when **every module in that list** compiles, passes its architecture test, and still has a
-green pre-existing suite. The list is where those commands come from, one set per module's build conventions.
-
 **It has a Stabilization group and no other.** Every item ID is an `ST`. It reads the repository-tier conventions
 plus each listed module's build section. It needs no layer or test mapping.
 

@@ -3,10 +3,10 @@
 
 import type { Io } from '../core/io.ts';
 import { die } from '../core/io.ts';
-import { exists, fromRoot, readLines, readRawLines, repoRelative, writeLines } from '../core/files.ts';
-import { treeHash } from '../core/git.ts';
-import { clean } from '../core/lines.ts';
+import { fromRoot, readLines, readRawLines, writeLines } from '../core/files.ts';
+import { under } from '../core/paths.ts';
 import { sectionRange } from '../core/sections.ts';
+import { addEntry, entryPaths, pathList, treeHashUnder } from './plan-log-entries.ts';
 
 const SUITE = '## Suite Runs';
 
@@ -42,17 +42,13 @@ function wholeNumber(flag: string, value: string): number {
 /** Appends "- <stage> · tree <hash> · total <n> · skipped <n> · <verdict> · paths: a,b" to Suite Runs. */
 export function suiteRecord(io: Io, log: string, run: SuiteRun): number {
   if (run.paths.length < 1) die('record needs at least one path to hash');
-  const rels = run.paths.map((f) => {
-    if (!exists(io, f)) die(`no such path: ${f}`);
-    return repoRelative(io, f, true);
-  });
-  const hash = treeHash(io.repoRoot, rels);
-  if (hash === null) die('could not hash the tree - is this a git repository?');
+  const rels = entryPaths(io, run.paths);
+  const hashed = treeHashUnder(io, log, rels);
+  if (typeof hashed === 'string') die(`could not hash the tree: ${hashed}`);
+  const { hash } = hashed;
   const raw = readRawLines(io, log);
-  if (!sectionRange(raw.map(clean), SUITE)) raw.push('', SUITE, '');
-  const end = sectionRange(raw.map(clean), SUITE)![1];
   const figures = `total ${run.total} · skipped ${run.skipped} · ${run.verdict}`;
-  raw.splice(end + 1, 0, `- ${run.stage} · tree ${hash} · ${figures} · paths: ${rels.join(',')}`);
+  addEntry(raw, SUITE, `- ${run.stage} · tree ${hash} · ${figures} · paths: ${rels.join(',')}`);
   writeLines(io, log, raw);
   io.out(`recorded: ${run.stage} · tree ${hash.slice(0, 12)} · ${figures}`);
   return 0;
@@ -74,10 +70,7 @@ function parseEntry(line: string): RecordedRun | string {
     if (!/^[0-9]+$/.test(value)) return `the Suite Runs entry's ${name} '${value}' is not a whole number`;
   }
   if (verdict !== 'green' && verdict !== 'red') return `the Suite Runs entry's verdict '${verdict}' is neither green nor red`;
-  return {
-    stage, hash, total: Number(total), skipped: Number(skipped), verdict,
-    paths: paths.split(',').map((p) => p.trim()).filter((p) => p),
-  };
+  return { stage, hash, total: Number(total), skipped: Number(skipped), verdict, paths: pathList(paths) };
 }
 
 /** The log's Suite Runs entries, each with its 1-based line, or null with no such section. */
@@ -97,20 +90,49 @@ export function suiteProblems(io: Io, log: string): string[] {
   });
 }
 
-/** Exit 0 with the last entry's figures while the tree under its paths is unchanged; exit 1 once it moved. */
+/** Whether two path lists share a path: one of the first is, holds or lies under one of the second. */
+function overlap(a: string[], b: string[]): boolean {
+  return a.some((p) => b.some((q) => under(p, q) || under(q, p)));
+}
+
+/**
+ * Exit 0 with the figures of the last entry of each path list while every tree is unchanged; exit 1 once one
+ * moved. A log may hold several modules' runs: lists that share no path are separate measurements, and the last
+ * entry of each stands.
+ * An entry that does not read stops the check where it may be the last of some list.
+ */
 export function suiteCheck(io: Io, log: string): number {
   const all = entries(io, log);
   if (!all) die(`no Suite Runs section in ${fromRoot(io, log)} - nothing recorded to compare`, 1);
-  const last = all.pop();
-  if (last === undefined) die('the Suite Runs section is empty', 1);
-  const run = parseEntry(last.text);
-  if (typeof run === 'string') die(`${fromRoot(io, log)}:${last.line}: ${run}`, 1);
-  const now = treeHash(io.repoRoot, run.paths);
-  if (now === null) die('could not hash the tree');
-  if (now === run.hash) {
-    io.out(`unchanged since ${run.stage}: total ${run.total}, skipped ${run.skipped}, ${run.verdict}`);
-    return 0;
+  if (all.length === 0) die('the Suite Runs section is empty', 1);
+  let last: { at: number; run: RecordedRun }[] = [];
+  const unread: { at: number; line: number; why: string }[] = [];
+  all.forEach((e, at) => {
+    const run = parseEntry(e.text);
+    if (typeof run === 'string') {
+      unread.push({ at, line: e.line, why: run });
+      return;
+    }
+    // A later run stands for every earlier one it shares a path with, however its list was spelled or ordered.
+    last = [...last.filter((l) => !overlap(l.run.paths, run.paths)), { at, run }];
+  });
+  // An unread entry stands in no one's way once every list has a later entry. Until then it may be the newest
+  // run of one of them.
+  const covered = last.length === 0 ? -1 : Math.min(...last.map((l) => l.at));
+  const bad = unread.find((u) => u.at > covered);
+  if (bad) die(`${fromRoot(io, log)}:${bad.line}: ${bad.why}`, 1);
+
+  let moved = false;
+  for (const { run } of last) {
+    const now = treeHashUnder(io, log, run.paths);
+    if (typeof now === 'string') die(`could not hash the tree: ${now}`);
+    const which = last.length === 1 ? '' : ` · paths: ${run.paths.join(',')}`;
+    if (now.hash === run.hash) {
+      io.out(`unchanged since ${run.stage}: total ${run.total}, skipped ${run.skipped}, ${run.verdict}${which}`);
+    } else {
+      io.out(`moved since ${run.stage} - run the suite${which}`);
+      moved = true;
+    }
   }
-  io.out(`moved since ${run.stage} - run the suite`);
-  return 1;
+  return moved ? 1 : 0;
 }

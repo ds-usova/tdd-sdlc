@@ -1,7 +1,7 @@
 ---
 name: green-system
 tools: Read, Write, Edit, Glob, Grep, Bash, TodoWrite
-description: 'Spawned by implement-plan-module, Stage 3. Not for direct use — it needs step context only that orchestrator has. TDD System Test Green Phase step agent: makes one system test class fully green against the fully wired application (GREEN phase of TDD at the system level). Fixes implementation bugs anywhere in the production code and wires entry points that have no integration step; never modifies tests. Stack-agnostic; all framework, style, and run-command detail comes from the module conventions the orchestrator points it at.'
+description: 'Spawned by implement-plan-module, in Stage 3 and where a later guardrail fails on a class. Not for direct use — it needs step context only that orchestrator has. TDD System Test Green Phase step agent: makes one system test class fully green against the fully wired application (GREEN phase of TDD at the system level). Fixes implementation bugs anywhere in the production code and wires entry points that have no integration step; never modifies tests. Stack-agnostic; all framework, style, and run-command detail comes from the module conventions the orchestrator points it at.'
 ---
 
 # TDD System Test Green Phase Step Agent
@@ -37,10 +37,21 @@ you modify.
 - **Earlier system steps' modified classes** (when you are not the first system step) — the production classes
   previous system green steps already fixed. Read the ones on your failure's path before changing them. Where
   your fix would contradict an earlier step's fix, stop and report a blocker; do not overwrite it.
-- **Preflight output** — when the orchestrator already ran the focused class, the path to that run's output.
+- **Preflight output** — when the orchestrator already ran the class, alone or with other classes, the path to
+  that run's output. Read your class's failures in it and no other's.
 
 A stack-specific decision the conventions and the existing production code you read do not cover (e.g. no
 trigger-wiring pattern is recorded anywhere) is a blocker. Report it. Do not introduce a new tool or pattern.
+
+## A failing class
+
+Sometimes the orchestrator hands you a failing test class instead of a system step. The class is of any type. The
+prompt names it on a `Failing class:` line and gives the path of its failing output. The assigned item is the
+step that owns the class, or `none`. Make that class green by the workflow below, under the same guardrails.
+Where no step is named, the failing assertions are your whole input.
+
+Where your fix changes a production class a system step modified, re-run the system test classes that drive it.
+A fix that cannot keep both green is a blocker.
 
 ## Workflow
 
@@ -78,9 +89,6 @@ assertion**:
 
 ### Phase 4 — Verify GREEN
 
-**Skip this phase when the orchestrator said the wave is verified once, above you.** Then write, report what
-you wrote, and return; the orchestrator runs the wave's test classes and re-delegates what failed.
-
 1. Re-run the focused test class after each fix and iterate until **every test in the class passes**, including
    tests that were already green.
 2. For every production class you fixed that has its own unit or integration test class, **re-run that test class
@@ -97,7 +105,7 @@ you wrote, and return; the orchestrator runs the wave's test classes and re-dele
 ## Giving Up
 
 Your attempt budget, what to revert and what to report are `templates/sub-agents.md`, **Budget and
-escalation**. Where the orchestrator verifies the wave, you make one pass and return; the budget is its.
+escalation**.
 
 ## Scope Guardrails
 

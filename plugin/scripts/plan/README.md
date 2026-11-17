@@ -20,9 +20,9 @@ rather than kept in a second file that could drift.
 It ships **with the skills that use it**, at `scripts/plan/` under the plugin root — `${CLAUDE_PLUGIN_ROOT}` once
 installed, `.claude/` in a plain checkout. `plan.sh` is a shim: it runs `scripts/dist/sdlc.mjs`, found relative to it.
 The code is `scripts/src/formats/plan.ts`, with `plan-parse.ts`, `plan-checks.ts`, `plan-shape.ts`,
-`plan-tree-checks.ts`, `plan-report.ts`, `plan-task.ts`, `plan-acceptance.ts`, `plan-stubs.ts` and `plan-suite.ts`
-beside it, on the shared code in `scripts/src/core/`; `npm run build` turns it into `sdlc.mjs`, and `npm run check`
-tests it.
+`plan-tree-checks.ts`, `plan-report.ts`, `plan-task.ts`, `plan-acceptance.ts`, `plan-tests.ts`, `plan-stubs.ts`,
+`plan-suite.ts`, `plan-snapshot.ts` and `plan-log-entries.ts` beside it, on the shared code in `scripts/src/core/`;
+`npm run build` turns it into `sdlc.mjs`, and `npm run check` tests it.
 
 The **plan** is found the other way round, from `git rev-parse --show-toplevel` (falling back to the working
 directory). Once installed, this script runs from a cache directory outside any checkout, so nothing about the
@@ -45,21 +45,26 @@ resolves every ID before it writes any, and a name nothing defines ticks none of
 | Command             | Effect                                                                                                          |
 |---------------------|-----------------------------------------------------------------------------------------------------------------|
 | `status`            | Done/total per group, and the IDs still open.                                                                   |
-| `next [--all]`      | Items that can start now, longest remaining chain first. `--all` also lists what is waiting, and on what.       |
+| `next [--all]`      | Items that can start now, longest chain first, then `(chain)` items. `--all` also lists what is waiting.        |
 | `show <ID>...`      | One item: its header and everything indented under it. Several print in order, blank-line separated.            |
+| `tests`             | The test classes of every ticked red step and their files. See [Tests](#tests).                                 |
 | `tick <ID>...`      | Mark the items done; one already ticked is reported as `already ticked: <ID>` and left as it is.                |
 | `block <ID> <note>` | Leave the item open; record the note as the next `RL` entry of the plan log's **Run Log**. One note, so quote it. |
 | `validate`          | See [What `validate` checks](#what-validate-checks).                                                            |
 | `stub [<path>...]`  | Record files stabilization stubbed in the log's **Stubs** section; `--marker` sets the token on first use.      |
 | `stubs`             | Recorded files still carrying the marker, `file:line` each; exit 1 while any does. See [Stubs](#stubs).        |
 | `suite record …`    | Append a full suite run to the log's **Suite Runs**: stage, figures, verdict, tree hash. See [Suite runs](#suite-runs). |
-| `suite check`       | Rehash the last entry's paths; exit 0 with its figures when unchanged, exit 1 when the tree moved.             |
+| `suite check`       | Rehash each path list's last entry; exit 0 with the figures when all are unchanged, exit 1 when a tree moved.  |
+| `snapshot take …`   | Record the tree under the paths under a name, kept by a ref. See [Snapshots](#snapshots).                       |
+| `snapshot changed …`| Every file that differs from the named snapshot; `--patch` prints the difference. Exit 1 when none answers.     |
+| `snapshot drop`     | Remove the refs of every snapshot the log names.                                                                |
 | `task [<path>]`     | Every plan the task holds, its done/total, and whether all are finished. Exit 0 means nothing is open.          |
 | `acceptance <dir>`  | Every scenario the task's spec numbers, and the test that covers it. See [Acceptance](#acceptance).            |
 
-Exit codes: **0** done, **1** no such item, `validate` found problems, or `task` found something open,
-**2** bad usage, **3** `acceptance` could not look for a test class outside a git repository, **70** an internal
-error. `--help` or `-h` as the first argument prints the usage.
+Exit codes: **0** done, **1** no such item, `validate` found problems, `task` found something open, `suite check`
+found a tree moved, or no snapshot answers `snapshot take` or `snapshot changed`, **2** bad usage, **3**
+`acceptance` could not look for a test class outside a git repository, **70** an internal error. `--help` or `-h`
+as the first argument prints the usage.
 
 **The plan is named as a bare path, on any subcommand**, and it comes last:
 
@@ -163,11 +168,106 @@ the figures when nothing moved, and forces a rerun when something did.
 counts, the verdict, and the paths hashed. Each count is a whole number; anything else is a usage error. The
 hash is `git write-tree` over a throwaway index holding the paths given, so no commit is made, no ref moves, the
 real index is untouched and ignored files stay out. Name the module's paths, never the repository: a sibling
-pipeline writing into its own module must not move this module's hash.
+pipeline writing into its own module must not move this module's hash. The repository is found from the paths,
+never from the working directory, so a module that is a repository of its own hashes inside it.
 
-`check` rehashes the paths the last entry names. Unchanged: it prints that entry's figures and exits 0, and the
-guardrail reads them instead of running. Moved: exit 1, and the guardrail runs the suite and records it. A last
-entry that does not read is named with its line, exit 1, and no figures.
+**The plan log's own directory is never hashed**, wherever it sits under the paths. The run ticks the plan and
+writes the log there. A hash that took them in would read as moved by the very entry that records it. A project
+whose module path is `.` would otherwise never read as unchanged.
+
+**A path that cannot be recorded is refused**, as a usage error, and nothing is written:
+
+- a path git ignores. Its tree is empty and stays empty, so it would read as unchanged for ever;
+- a path holding a comma. The entry lists its paths with commas between them.
+
+An ignored file under a path that is recorded is left out, and stops nothing.
+
+`check` rehashes paths the log names. **Each list of paths is one measurement, and its last entry stands for
+it.** A shared plan records one run per module on one log. Reading the last line alone would answer for the last
+module only.
+
+**A later entry stands for every earlier one it shares a path with**, however its list is ordered or spelled:
+`src test` after `test src`, or `.` after `src`. The baseline and the later run are recorded by different callers,
+and an earlier list left standing would read as moved for ever.
+
+- One list: it prints `unchanged since <stage>: total <n>, skipped <n>, <verdict>` and exits 0, and the guardrail
+  reads the figures instead of running. Moved: `moved since <stage> - run the suite`, exit 1, and the guardrail
+  runs the suite and records it.
+- Several lists: one such line per list, in the order of their last entries, each ending ` · paths: <list>`.
+  Exit 0 only when every list is unchanged.
+
+An entry that does not read is named with its line, exit 1, and no figures. It is passed over once every path
+list has a later entry: until then it may be the newest run of one of them.
+
+### Snapshots
+
+A check that asks "what did this stage change" needs a starting point. A commit is the wrong one: the person's
+own uncommitted edits would read as the stage's work, and a run that never commits has none. A snapshot is the
+tree under a module's paths at a named moment.
+
+```
+<plugin>/scripts/plan/plan.sh snapshot take start module-a
+<plugin>/scripts/plan/plan.sh snapshot changed start module-a
+<plugin>/scripts/plan/plan.sh snapshot changed start module-a/src/main --patch
+<plugin>/scripts/plan/plan.sh snapshot drop
+```
+
+`take` appends one line per repository to the log's `## Snapshots`: the name, the tree id, the paths. The tree is
+hashed as a suite run's is: the plan log's directory is left out, and an ignored path or one holding a comma is
+refused. A ref `refs/tdd-sdlc/<plan directory>-<8 hex>/<tree id>` then points at it, so `git gc` never prunes it.
+The plan directory is spelled from the repository's top in lower-case letters, digits and dashes. The eight hex
+digits are a hash of where it is, so two directories whose names differ only in other characters keep apart. The
+ref is no branch and no commit: `git log --all` and `git push` show nothing. A name already taken in the same
+repository is kept as it is, so a resumed run keeps its starting point. One whose tree git no longer holds, after
+a `drop`, answers nothing: it is taken again in its entry. A path in no repository is left out with a line on
+stderr; exit 1 when no path is in one.
+
+`changed` hashes the same paths again and prints every file that differs, one per line: `added`, `modified`,
+`deleted`, or `renamed <old> -> <new>`. Untracked files count; ignored files do not. A path narrows the answer;
+no path means everything the snapshot holds. `--patch` prints the difference itself. Exit 1 when no snapshot of
+that name answers: none was taken, none holds the path, or its tree is gone. A snapshot path deleted since
+reads as its files deleted.
+
+**A rename is one change whichever side is asked for.** Narrowed to the old path or the new one, the file is
+printed as `renamed`, and `--patch` compares the two files. Git given one path alone prints the new file as
+added, every line a `+`, and a test the rename dropped would not show.
+
+**A path inside a repository nested below a snapshot path is not that snapshot's to answer.** A snapshot of `.`
+asked for `module-a/src`, where `module-a` is a repository of its own, does not answer. Take `module-a` itself.
+
+`drop` removes the refs. The lines stay as the run's history. A task that is abandoned and never dropped leaves
+its refs behind: `git for-each-ref refs/tdd-sdlc` lists them and `git update-ref -d` removes one.
+
+### Tests
+
+A check that runs "the plan's test classes" needs their list. Collecting it by hand means reading every red
+step.
+
+```
+<plugin>/scripts/plan/plan.sh tests
+<plugin>/scripts/plan/plan.sh tests --section system
+```
+
+```
+RU01   CreateWidgetUseCaseTest   module-a/src/test/.../CreateWidgetUseCaseTest.java
+RU03   WidgetUtilsTest   module-a/src/test/.../WidgetUtilsTest.java
+RU03   GadgetMapperTest   module-a/src/test/.../GadgetMapperTest.java
+RS01   WidgetSystemTest   module-a/src/test/.../WidgetSystemTest.java
+  (open) RI02
+```
+
+One line per test class of a ticked red step: the ID, the class, the file. The step's own class comes first. It
+and its file are found as `acceptance` finds them. A class with no file reads `(not in the tree)`, and a step
+naming no class `(names no test class)`.
+
+**A step's `update:` bullets add the other classes it changed.** A bullet names a test method, not a class: the
+method right after `update:`. Each file that holds it as a whole word, other than the step's own, is one more
+line under the same ID. The class is the file's name without its extension. A method no file holds adds nothing.
+A method the bullet names after the dash is part of the outcome, often production code, and is not looked for.
+
+An open red step is listed as `(open)` and its classes left out: its tests are not expected to pass. Outside a
+git repository no file is named, and no `update:` class is listed: only a file tells which class holds a method.
+`--section` narrows it as it narrows `next`; `--group` is refused.
 
 ### Acceptance
 
@@ -203,6 +303,12 @@ for by its simple name: `com.acme.FooTest` is `FooTest`. Where no file is named 
 text names the simple name is used, which is how a pytest class or a Go test function is found. Ignored files and
 `docs/` are not searched. Only a ticked step's class is looked for. Outside a git repository there is no list to
 search, so it says so and exits 3.
+
+**A repository nested in this one is searched too**: a module that is a repository of its own, as a directory git
+does not track, one it ignores, or a submodule with or without a `.gitmodules`. Git lists such a directory and
+never looks inside, so every class in it would read as not in the tree. Its files are named from the outer top,
+and its own ignored files and `docs/` are left out. A linked worktree of this repository is not searched: it
+holds the same classes a second time. A folder that is no repository but holds repositories is not searched.
 
 | Verdict   | Meaning                                                                                  |
 |-----------|------------------------------------------------------------------------------------------|
@@ -270,6 +376,10 @@ not eligible while the green phase is open.
 They come back ranked by the longest chain of still-open work that leads out of each one. Under a parallelism cap
 that ranking is the scheduling order: the deepest chain, not the cap, is what sets how long the phase takes, so
 starting a leaf ahead of the head of a deep chain costs a whole wave.
+
+After them come the `(chain)` lines: `  (chain) GU04   after GU03  <header>`. Such an item waits only on listed
+items of its own section, so the one agent that takes those may take it too, in that order. An item that waits on
+another section is never one: another agent type implements it.
 
 **Scope it when the run covers only part of the plan.** Unscoped, `next` moves to the following group as soon as
 the current one is fully ticked — right for a whole-plan run, wrong for one confined to a phase, which would start

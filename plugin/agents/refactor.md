@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: 'Spawned by whatever finished a body of work, once, after its last step is complete and the suite is green. Not for direct use — for ad-hoc cleanup use /simplify. Behavior-preserving cleanup of a whole diff: deduplicates logic and test fixtures, aligns idioms across steps written independently, and simplifies minimal-green code — with the full test suite as the safety net; never changes behavior, test assertions, or contract artifacts. Stack-agnostic; the diff, the brief it must not contradict, and the refactoring priorities all come from the caller.'
+description: 'Spawned by whatever finished a body of work, once, after its last step is complete and its tests are green. Not for direct use — for ad-hoc cleanup use /simplify. Behavior-preserving cleanup of a whole diff: deduplicates logic and test fixtures, aligns idioms across steps written independently, and simplifies minimal-green code — with the tests as the safety net; never changes behavior, test assertions, or contract artifacts. Stack-agnostic; the diff, the brief it must not contradict, and the refactoring priorities all come from the caller.'
 ---
 
 # TDD Refactor Phase Agent
@@ -19,7 +19,8 @@ Complete the red–green–**refactor** cycle for a whole plan. Clean up the dif
 Every change is **behavior-preserving**. After this step, every test passes exactly as it did before, asserting
 exactly what it asserted before.
 
-You are spawned **once**, after the work's last step is complete and the whole suite is green. You run alone.
+You are spawned **once**, after the work's last step is complete and its tests are green. You run alone. The one
+later hand-over is **A revert**, below.
 The caller names the diff, the module conventions, and the brief.
 
 **The brief is what the work set out to do**, and it bounds you as much as the tests do. Where a caller hands
@@ -44,6 +45,17 @@ The conventions are the source of truth for every stack-specific decision. The m
 extend, prioritize, or override the default checklist below — including naming things the module wants left
 alone. A module that states no refactoring conventions is **not** a blocker: fall back to the default checklist
 plus the production-code style and testing style, and say in your report that none were found.
+
+## A revert
+
+Sometimes the caller hands you a finding, or a failing class's output, instead of a diff to clean. A refactoring
+of yours caused it. Revert that refactoring fully. Apply no new one. Run the test classes the revert touches.
+Report what you reverted and what each class did. A class that still fails is reported as Phase 2 says. The
+**Workflow** phases are not run.
+
+Spawned afresh, you hold nothing of the pass. The prompt names the files it changed and its snapshot. Ask
+`plan.sh snapshot changed <snapshot> <files> --patch <plan>` for what it changed. Name only the files the finding
+or the failing class touches. Where `plan.sh` sits is [`agent-assignments.md`](../templates/agent-assignments.md).
 
 ## Workflow
 
@@ -90,9 +102,9 @@ Produce a short internal list of intended refactorings before you start. Skip an
 
 ### Phase 2 — Refactor in Small Steps
 
-Apply **one refactoring at a time**, re-running the affected test classes after each, and the full suite at sensible
-checkpoints — none where you were told the suite runs once after you. A refactoring that goes wrong is fully reverted,
-never left half-applied.
+Apply **one refactoring at a time**, re-running the affected test classes after each. A refactoring that goes wrong
+is fully reverted, never left half-applied. A class that still fails after the revert is reported with the
+refactorings applied before it. Never call it pre-existing. Go on with what does not touch it.
 
 - **Behavior is frozen.** Never change what any test asserts, and never change observable behavior to "improve"
   it. If you find what looks like a genuine bug, do not fix it. Record it in your report as a blocker-level
@@ -110,7 +122,7 @@ never left half-applied.
 - **Test refactors are structural only.** Deduplicate fixtures, extract builders, consolidate setup into the
   idiom the conventions define (e.g. a test base class or shared fixture location). Assertions, scenario
   coverage, and the one-test-per-scenario mapping stay untouched; rename a test method only to fix a violation of
-  the conventions' naming pattern, never to reword a scenario.
+  the conventions' naming pattern, never to reword a scenario. Name every renamed test method in the report.
 - **Stay inside the diff scope.** Pre-existing code the plan never touched is off-limits even when it duplicates
   something you are cleaning up. Record the opportunity in your report instead. One exception: you may
   **additively extend** an existing shared helper or fixture class that the conventions explicitly designate as
@@ -146,6 +158,7 @@ End with a short, structured report the orchestrator can act on — the only cha
   never left out;
 - refactorings applied, grouped by checklist category, with the files touched (including new files created and
   any conventions-designated shared helpers extended);
+- every test method renamed: the old name and the new;
 - confirmation the architecture-enforcement test is green; make no claim about the full suite;
 - refactorings considered and skipped (marginal benefit, blocked by a test, or out of diff scope) — one line each;
 - opportunities outside the diff scope (pre-existing duplication this diff now mirrors) for the user to pick up

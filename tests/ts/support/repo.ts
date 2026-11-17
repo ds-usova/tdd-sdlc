@@ -2,7 +2,7 @@
 // editing the files in them. Every directory made here is removed when the test file ends.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const FIXTURES = fileURLToPath(new URL('../../fixtures/', import.meta.url));
+
+// A temporary directory that lies inside someone's repository must still read as outside every repository.
+process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 
 const temps: string[] = [];
 after(() => { for (const t of temps) rmSync(t, { recursive: true, force: true }); });
@@ -47,6 +50,21 @@ export function variant(name: string, bad: string): string {
   if (existsSync(over)) cpSync(over, dir, { recursive: true });
   repo(dir);
   return dir;
+}
+
+/**
+ * A folder that is no repository, holding the good plan's docs/ and two modules, a/ and b/, that are each a
+ * repository with one file, src/One.java.
+ */
+export function twoRepos(): string {
+  const root = tempDir();
+  cpSync(join(FIXTURES, 'plan/good/docs'), join(root, 'docs'), { recursive: true });
+  for (const module of ['a', 'b']) {
+    mkdirSync(`${root}/${module}/src`, { recursive: true });
+    writeFileSync(`${root}/${module}/src/One.java`, `class One${module} {}\n`);
+    repo(`${root}/${module}`);
+  }
+  return root;
 }
 
 export function read(path: string): string {

@@ -95,19 +95,24 @@ of every module the task's plans name. Use the commands from each module's conve
 - **Anything already red**: [`baseline.md`](../../templates/baseline.md), **A red baseline**.
 
 Record each module's run: `plan.sh suite record --stage baseline --total <n> --skipped <n> --verdict green
-<module paths> <plan>`, on every plan that module has. Each pipeline is handed its own module's total and
-skipped counts.
+<module paths> <plan>`, on every plan that lists the module, `shared/plan.md` included. Each pipeline is handed
+its own module's total and skipped counts.
 
-**A plan a previous run left part-done** already has a `baseline` entry in its log's `## Suite Runs`. A failing
-test whose red item is ticked and whose green item is not is expected red. It is not a baseline failure. Anything
-else red goes to **A red baseline**. Record no new baseline; hand the pipeline the recorded figures.
+Take each module's starting point the same way: `plan.sh snapshot take start <module paths> <plan>`. For
+`shared/plan.md`, name the paths of every module it lists. A non-zero exit: go on.
+
+**A plan a previous run left part-done** already has a `baseline` entry in its log's `## Suite Runs`. Ask
+`plan.sh suite check <plan>` before running its module. Exit 0 with a green verdict: run nothing for that module.
+Otherwise run it. Two kinds of failing test are expected red, not a baseline failure:
+
+- one in a test class an item of that plan names, or a test method one of its `update:` bullets names;
+- one a Run Log entry with a `Resolved:` line names.
+
+Anything else red goes to **A red baseline**. Record a green run with `--stage resume`. A run with an
+expected-red failure is not recorded. Hand the pipeline the `baseline` entry's figures. Run `plan.sh snapshot
+take` all the same.
 
 **No pipeline repeats either gate.**
-
-**A measurement is not repeated over an unchanged tree.** Before a guardrail runs a module's full suite, it
-asks `plan.sh suite check <plan>`. Exit 0: the tree matches the last recorded run; read its figures and go on.
-Exit 1: run the suite, then `plan.sh suite record` it. A guardrail still gates the commit that follows it. Where
-the script is refused or absent, run the suite.
 
 ## Phase 1 — The Seam, Alone
 
@@ -120,18 +125,20 @@ by its own `implement-plan-module` agent.
 - **It stabilizes those call sites; it never reimplements them.** A changed signature keeps its logic and gains a
   `TODO`, a new method gets a stub with its intent comment, a test that cannot compile is disabled rather than
   removed.
-- **Its exit guardrail is Stage 1's, over every module it lists** — they compile, their architecture tests pass,
-  their pre-existing suites are still green, and nothing was lost. Never a bespoke compile check. Tell its agent
-  that its Affected Modules are all of them, not one. A module whose files this plan never touched — one that
-  only regenerates from the artifact and compiles clean — is answered by phase 0's figures under the rule above.
+- **Its exit guardrail is Stage 1's, once per module it lists**, as
+  [`stabilization-exit.md`](../../templates/stabilization-exit.md) says under **A shared plan**. Never a bespoke
+  compile check. Tell its agent that its Affected Modules are all of them, not one.
 - **A disabled test's reason names the module plan and step that owes the rework** — `module-a/plan.md · RI03`.
 - **A blocked shared plan stops the task here**, with no module pipeline started. Report it and stop.
+- **When it returns complete, mark where it left each module**: `plan.sh snapshot take seam <module paths>
+  <plan>`, on every module plan.
 
 ## Phase 2 — One Pipeline Per Plan
 
 Spawn one `implement-plan-module` sub-agent per module plan, in the shape
 [`templates/sub-agents.md`](../../templates/sub-agents.md) gives. Give each its plan path, its module's phase-0
-figures, and the section name if the user narrowed the run to one.
+figures, the tests the shared plan's Run Log lists as disabled in its module, and the section name if the user
+narrowed the run to one.
 
 - **Nothing waits.** One blocking does not stop the rest.
 - **How many start at once is the repository tier's answer.** Read the cap on concurrent agents at the level
@@ -148,10 +155,18 @@ When every pipeline has returned:
 
 1. **Ask `plan.sh task docs/<n>-<task-name>/`.** It lists every plan the directory holds and exits 0 only when
    all of them are complete, `shared/plan.md` included. Anything else: leave the directory in place and summarize
-   what is open. The phases end here.
+   what is open. The phases end here. A pipeline that returned blocked ends them too, whatever `task` prints.
 
-   **No suite runs here.** A module whose files moved after its pipeline returned is a defect: something wrote
-   outside its own module. Record it in that plan's Run Log. Rerun that module's suite. Stop on red.
+   **No suite runs here**, except in two cases. One is a module `shared/plan.md` lists that has no plan of its
+   own. Run that module's suite. On red, or on a skipped count above its baseline: `plan.sh block` the shared
+   plan's last item with what failed, and stop.
+
+   Ask `plan.sh suite check <plan>` for every module plan. Exit 1 means the module's files moved after its last
+   recorded run. Record it in that plan's Run Log. Rerun that module's suite. On red: `plan.sh block` that plan's
+   last item with what failed, and stop.
+
+   In either run, a failing class counts as passing where it passes alone and the conventions list it as a known
+   unstable test.
 2. **Ask `plan.sh acceptance docs/<n>-<task-name>/`.** It follows every `AC` scenario in `spec.md` to a ticked
    step, that step's test class and the file in the tree that holds it
    ([`scripts/plan/README.md`](../../scripts/plan/README.md), **Acceptance**). Write what it printed to
@@ -191,7 +206,7 @@ When every pipeline has returned:
 5. **Archive**, on exit 0 from `plan.sh task` and on nothing else: move the **whole task directory** — every
    `plan.md` and its `plan-log.md`, the `spec.md` they link, its design artifacts and `design-log.md`,
    `review/`, and anything else the task accumulated — into `docs/implemented/`. Move the directory, not the
-   files.
+   files. Run `plan.sh snapshot drop <plan>` on every plan first.
 6. **Commit** per the commit policy.
 7. **What the conventions run over finished work.** Every affected module's conventions say what happens once a
    change is complete — a measurement, a documentation pass. Follow the conventions index to wherever they say

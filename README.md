@@ -142,7 +142,7 @@ The name is not a coincidence. Every phase of development gets a skill, and ever
 |--------------|------------------------------------------------|------------------------------------------------------------------------|------------------------------------------------|
 | Feature      | `design-task` → `plan-task` → `implement-plan` | spec, design, plan; red-green-refactor per class                       | tests fail before code, suite green after      |
 | Bug          | `/tdd-sdlc:fix-bug`                            | reproduces with a failing test, diagnoses, fixes; logs failed attempts | the reproducing test turns green               |
-| Refactoring  | `/tdd-sdlc:rework`                             | restructures code without changing behaviour; stops for approval       | suite green before, kept green after each step |
+| Refactoring  | `/tdd-sdlc:rework`                             | restructures code without changing behaviour; stops for approval       | suite green before and after the rework        |
 | Dependencies | `/tdd-sdlc:upgrade-deps`                       | finds outdated and vulnerable libraries, upgrades one step each        | suite green before, kept green after each step |
 | Small change | `/tdd-sdlc:small-change`                       | one label, default or position; amends the spec it came from if a promise moves | one new assertion, and the tests that name it  |
 
@@ -214,7 +214,7 @@ The stages:
 - `🧱 stabilization` — contracts, schema, stubs and shared test setup land before any test is written.
 - `🔴 red` — failing tests are written for one class or entry point.
 - `🟢 green` — production code is written until those tests pass.
-- `🔵 refactor` — the finished diff is cleaned up with the suite green.
+- `🔵 refactor` — the finished diff is cleaned up with its tests green.
 - `🐞 fix` — a bug's fix file is applied.
 - `🔧 rework` — a rework's steps file is applied.
 - `⬆️ upgrade` — dependencies are bumped and migrated.

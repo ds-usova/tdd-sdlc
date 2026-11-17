@@ -1,22 +1,27 @@
 # Test Waves
 
 How `implement-plan-module` turns eligible RED or GREEN steps into parallel test-step agents and verifies their
-result. A rework's stub, tests, red and move waves follow it too: there step ID order stands in for plan order.
+result. A rework's stub, tests, red and move waves follow it too.
 
 ## Bundling
 
 Start with the eligible items for one agent type. Read the module conventions' implementation-bundle preference
 and limits. Apply the absent values in [`conventions/contract.md`](conventions/contract.md).
 
-Order eligible items by the stated preference, then plan order. Add compatible items to a bundle until the next
-one would exceed its item-count or plan-brief limit. Count the plan brief, as the conventions define
-it, through `wc -c`, never by reading it. A single item remains whole when it exceeds a limit by itself.
+Order eligible items by the stated preference, then in the order `next` lists them. Add compatible items to a
+bundle until the next one would exceed its item-count or plan-brief limit. Count the plan brief, as the
+conventions define it, through `wc -c`, never by reading it. A single item remains whole when it exceeds a limit
+by itself.
 
 The preference may span source groupings. It never spans agent types or stages. Unit, integration and system
 steps therefore remain separate even where the project prefers one feature or all compatible items.
 
-A bundle starts only when every step in it is eligible; leave a step out rather than hold the bundle for it. The
-bundled agent **reports per step ID**, and each is ticked separately.
+A bundle holds eligible steps. It may also hold a step `next` marks `(chain)`, when the bundle holds every step
+that line names after `after`. Leave out any other waiting step rather than hold the bundle for it. The bundled
+agent **reports per step ID**, and each is ticked separately.
+
+Where a bundle holds a `(chain)` step, say so in the prompt: implement the steps in that order, and stop at a
+step that fails or blocks.
 
 One bundle owns every target class and test class its items name. Its RED items also own every test class their
 `update:` bullets name. Never place overlapping ownership in concurrent bundles.
@@ -24,7 +29,8 @@ One bundle owns every target class and test class its items name. Its RED items 
 ## The cap
 
 Apply the agent cap in [`sub-agents.md`](sub-agents.md). Take bundles with different preference values first.
-Put another bundle with the same value in the next wave. Among the rest, take them in plan order.
+Put another bundle with the same value in the next wave. Among the rest, take them in the order `next` lists
+them.
 
 ## Launching a wave
 

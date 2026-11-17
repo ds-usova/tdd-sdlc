@@ -6,7 +6,8 @@ Never wave `shared/plan.md`. Give its whole Stabilization group to one agent in 
 
 For a module plan, read each item's `writes:` set from [`stabilization-group.md`](stabilization-group.md). Keep
 the section barriers: API Contract, then Database, then Interface-First / Build Stabilization. Within the current
-section, ask `plan.sh next --group stabilization --section <section>` for eligible items.
+section, ask `plan.sh next --group stabilization --section <section>` for eligible items. A `(chain)` line is not
+one.
 
 Items with overlapping write sets belong to one bundle. A file overlaps itself. A directory overlaps every path
 below it. Bundle items whose write set is missing, uncertain, or broader than one source grouping together.

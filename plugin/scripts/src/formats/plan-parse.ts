@@ -126,7 +126,7 @@ export interface Plan {
   thresholds: Set<string>;
   findings: Finding[];
   /** Each "`method(` an update: bullet names, once per item. */
-  updates: { id: string; method: string }[];
+  updates: { id: string; method: string; subject: boolean }[];
   /** The plan has an Affected Modules line, and a Spec line with a link, above its first "## " heading. */
   hasModules: boolean;
   hasSpec: boolean;
@@ -451,14 +451,22 @@ class PlanReader {
     }
   }
 
-  /** Every `someMethod(` an update: bullet names, once per item. */
+  /**
+   * Every `someMethod(` an update: bullet names, once per item. The bullet's subject is the test it updates: the
+   * method right after `update:`. Any other is named in the outcome, and may be production code.
+   */
   private scanMethods(item: Item, text: string): void {
+    const subject = /^[ \t]*-[ \t]*update:[ \t]*`([A-Za-z_][A-Za-z0-9_]*)\(/.exec(text)?.[1];
     for (const [, method] of text.matchAll(/`([A-Za-z_][A-Za-z0-9_]*)\(/g)) {
       if (method === undefined) continue;
       const key = `${item.id}\t${method}`;
-      if (this.seenUpdates.has(key)) continue;
+      if (this.seenUpdates.has(key)) {
+        const seen = this.plan.updates.find((u) => u.id === item.id && u.method === method);
+        if (seen && method === subject) seen.subject = true;
+        continue;
+      }
       this.seenUpdates.add(key);
-      this.plan.updates.push({ id: item.id, method });
+      this.plan.updates.push({ id: item.id, method, subject: method === subject });
     }
   }
 }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, rmSync, symlinkSync, writeFileSync, cpSync } from 'node:fs';
 import { fixture, sdlc, TESTS } from '../helpers.ts';
 import { both, insertAfter, runIn, sed, shim } from '../support/plan-design-findings.ts';
-import { edit, read, repo, tempDir, variant } from '../support/repo.ts';
+import { edit, read, repo, tempDir, twoRepos, variant } from '../support/repo.ts';
 
 const REPO = fixture('plan/good');
 const TASK = `${REPO}/docs/1-add-widget`;
@@ -47,7 +47,7 @@ test('next: the earliest group with open work', () => {
 });
 
 test('next: ST01 eligible', () => {
-  assert.match(out('next'), /^ST01 +depth/m);
+  assert.match(out('next'), /^ST01 /m);
 });
 
 test('next: a later group is not offered', () => {
@@ -65,16 +65,21 @@ test('next: a --group nothing matches is refused', () => {
 // -- after:
 
 test('next stabilization: independent items are eligible', () => {
-  assert.match(out('next', '--group', 'stabilization', '--section', 'interface-first', '--all'), /^ST05 +depth/m);
+  assert.match(out('next', '--group', 'stabilization', '--section', 'interface-first', '--all'), /^ST05 /m);
 });
 
-test('next stabilization: a stub waits for its interface', () => {
-  assert.match(out('next', '--group', 'stabilization', '--section', 'interface-first', '--all'),
-    /\(waiting\) ST07 +after ST05/m);
+test('next stabilization: a stub that waits only on an eligible item of its section is a chain', () => {
+  const lines = out('next', '--group', 'stabilization', '--section', 'interface-first');
+  assert.match(lines, /^ {2}\(chain\) ST07 +after ST05 {2}Stub `CreateWidgetUseCase\.createWidget\(\)`/m);
 });
 
-test('next --group green: GU03 eligible with a chain of 2', () => {
-  assert.match(out('next', '--group', 'green', '--all'), /^GU03 +depth 2/m);
+test('next --all: a chain item is not listed as waiting too', () => {
+  assert.doesNotMatch(out('next', '--group', 'stabilization', '--section', 'interface-first', '--all'),
+    /\(waiting\) ST07/m);
+});
+
+test('next --group green: GU03 eligible', () => {
+  assert.match(out('next', '--group', 'green', '--all'), /^GU03 /m);
 });
 
 test('next --group green: GI02 not eligible', () => {
@@ -85,12 +90,16 @@ test('next --all: GI02 waits on GU03', () => {
   assert.match(out('next', '--group', 'green', '--all'), /\(waiting\) GI02 +after GU03/m);
 });
 
+test('next: an item waiting on another section is no chain: another agent type implements it', () => {
+  assert.doesNotMatch(out('next', '--group', 'green', '--all'), /\(chain\) GI02/m);
+});
+
 test('tick GU03 prints the ticked line', () => {
   assert.match(out('tick', 'GU03'), /^- \[x\] GU03/m);
 });
 
 test('next --group green: GI02 eligible once GU03 is ticked', () => {
-  assert.match(out('next', '--group', 'green'), /^GI02 +depth/m);
+  assert.match(out('next', '--group', 'green'), /^GI02 /m);
 });
 
 test("next --section: only the section's items", () => {
@@ -489,6 +498,146 @@ test('validate: a Suite Runs entry in no known shape is named with file and line
     + 'Runs entry - suite record writes them', 'm'));
 });
 
+test('suite record and check: a module that is a repository of its own, under a folder that is none', () => {
+  const root = twoRepos();
+  const file = ['--file', 'docs/1-add-widget/plan.md'];
+  const check = () => sdlc(root, 'plan', 'suite', 'check', ...file).code;
+  const r = sdlc(root, 'plan', 'suite', 'record', '--stage', 'baseline', '--total', '10', '--skipped', '1',
+    '--verdict', 'green', 'a', ...file);
+  assert.equal(r.code, 0, both(r));
+  assert.equal(check(), 0);
+  appendFileSync(`${root}/b/src/One.java`, '// a sibling module moved\n');
+  assert.equal(check(), 0);
+  appendFileSync(`${root}/a/src/One.java`, '// moved\n');
+  assert.equal(check(), 1);
+});
+
+test('suite check: two modules on one log, each answered by its own last entry', async (t) => {
+  const root = twoRepos();
+  const file = ['--file', 'docs/1-add-widget/plan.md'];
+  const record = (stage: string, total: string, path: string) => sdlc(root, 'plan', 'suite', 'record', '--stage', stage,
+    '--total', total, '--skipped', '0', '--verdict', 'green', path, ...file);
+  const check = () => sdlc(root, 'plan', 'suite', 'check', ...file);
+  record('baseline', '10', 'a');
+  record('baseline', '20', 'b');
+
+  await t.test('both unchanged: exit 0, one line per path list, in the order recorded', () => {
+    const r = check();
+    assert.equal(r.code, 0, both(r));
+    assert.deepEqual(r.out.split('\n'), [
+      'unchanged since baseline: total 10, skipped 0, green · paths: a',
+      'unchanged since baseline: total 20, skipped 0, green · paths: b',
+    ]);
+  });
+  await t.test('the first module moved: exit 1, and the second is still answered', () => {
+    appendFileSync(`${root}/a/src/One.java`, '// moved\n');
+    const r = check();
+    assert.equal(r.code, 1, both(r));
+    assert.deepEqual(r.out.split('\n'), [
+      'moved since baseline - run the suite · paths: a',
+      'unchanged since baseline: total 20, skipped 0, green · paths: b',
+    ]);
+  });
+  await t.test('recorded again, the first module is answered by its newer entry', () => {
+    record('whole-plan', '11', 'a');
+    const r = check();
+    assert.equal(r.code, 0, both(r));
+    assert.deepEqual(r.out.split('\n'), [
+      'unchanged since baseline: total 20, skipped 0, green · paths: b',
+      'unchanged since whole-plan: total 11, skipped 0, green · paths: a',
+    ]);
+  });
+  await t.test('the second module moved: exit 1', () => {
+    appendFileSync(`${root}/b/src/One.java`, '// moved\n');
+    const r = check();
+    assert.equal(r.code, 1, both(r));
+    assert.match(r.out, /^moved since baseline - run the suite · paths: b$/m);
+  });
+});
+
+test('suite check: a later run that shares a path stands for the earlier one', async (t) => {
+  const record = (dir: string, stage: string, ...paths: string[]) => sdlc(dir, 'plan', 'suite', 'record',
+    '--stage', stage, '--total', '10', '--skipped', '1', '--verdict', 'green', ...paths);
+
+  await t.test('the same paths in another order', () => {
+    const dir = fixture('plan/good');
+    mkdirSync(`${dir}/test`);
+    writeFileSync(`${dir}/test/One.java`, 'class One {}\n');
+    repo(dir);
+    record(dir, 'baseline', 'src', 'test');
+    record(dir, 'whole-plan', 'test', 'src');
+    const r = sdlc(dir, 'plan', 'suite', 'check');
+    assert.equal(r.code, 0, both(r));
+    assert.equal(r.out, 'unchanged since whole-plan: total 10, skipped 1, green');
+  });
+  await t.test('a path that holds the earlier one', () => {
+    const dir = fixture('plan/good');
+    repo(dir);
+    record(dir, 'baseline', 'src');
+    appendFileSync(`${dir}/src/WidgetUtilsTest.java`, '// moved\n');
+    record(dir, 'whole-plan', '.');
+    const r = sdlc(dir, 'plan', 'suite', 'check');
+    assert.equal(r.code, 0, both(r));
+    assert.equal(r.out, 'unchanged since whole-plan: total 10, skipped 1, green');
+  });
+});
+
+test('suite check: an entry that does not read is passed over once every path list has a later one', () => {
+  const dir = fixture('plan/good');
+  repo(dir);
+  const log = `${dir}/docs/1-add-widget/plan-log.md`;
+  const record = () => sdlc(dir, 'plan', 'suite', 'record', '--stage', 'baseline', '--total', '10', '--skipped', '1',
+    '--verdict', 'green', 'src');
+  record();
+  appendFileSync(log, '- baseline went fine\n');
+  assert.equal(sdlc(dir, 'plan', 'suite', 'check').code, 1);
+  record();
+  const r = sdlc(dir, 'plan', 'suite', 'check');
+  assert.equal(r.code, 0, both(r));
+  assert.equal(r.out, 'unchanged since baseline: total 10, skipped 1, green');
+});
+
+test('suite record of the whole repository: the entry it writes and a tick are no move', () => {
+  const dir = fixture('plan/good');
+  repo(dir);
+  const check = () => sdlc(dir, 'plan', 'suite', 'check').code;
+  const r = sdlc(dir, 'plan', 'suite', 'record', '--stage', 'baseline', '--total', '10', '--skipped', '1',
+    '--verdict', 'green', '.');
+  assert.equal(r.code, 0, both(r));
+  assert.equal(check(), 0);
+  assert.equal(sdlc(dir, 'plan', 'tick', 'ST01').code, 0);
+  assert.equal(check(), 0);
+  appendFileSync(`${dir}/src/WidgetUtilsTest.java`, '// moved\n');
+  assert.equal(check(), 1);
+});
+
+test('suite record: a path the repository ignores is refused, and nothing is recorded', () => {
+  const dir = fixture('plan/good');
+  writeFileSync(`${dir}/.gitignore`, 'build/\n');
+  mkdirSync(`${dir}/build`);
+  writeFileSync(`${dir}/build/out.txt`, 'x\n');
+  repo(dir);
+  const before = read(`${dir}/docs/1-add-widget/plan-log.md`);
+  const r = sdlc(dir, 'plan', 'suite', 'record', '--stage', 'baseline', '--total', '10', '--skipped', '1',
+    '--verdict', 'green', 'build');
+  assert.equal(r.code, 2, both(r));
+  assert.equal(r.err, 'git ignores build - its tree cannot be recorded');
+  assert.equal(read(`${dir}/docs/1-add-widget/plan-log.md`), before);
+});
+
+test('suite record: a path holding a comma is refused, and nothing is recorded', () => {
+  const dir = fixture('plan/good');
+  mkdirSync(`${dir}/a,b`);
+  writeFileSync(`${dir}/a,b/x.txt`, 'x\n');
+  repo(dir);
+  const before = read(`${dir}/docs/1-add-widget/plan-log.md`);
+  const r = sdlc(dir, 'plan', 'suite', 'record', '--stage', 'baseline', '--total', '10', '--skipped', '1',
+    '--verdict', 'green', 'a,b');
+  assert.equal(r.code, 2, both(r));
+  assert.equal(r.err, 'a path holding a comma cannot be recorded: a,b');
+  assert.equal(read(`${dir}/docs/1-add-widget/plan-log.md`), before);
+});
+
 // -- task
 
 test('task: open plans exit 1', () => {
@@ -554,6 +703,48 @@ test('acceptance: an ignored file is not a hit', () => {
   mkdirSync(`${REPO}/build`);
   writeFileSync(`${REPO}/build/WidgetRepositoryAdapterTest.java`, 'class WidgetRepositoryAdapterTest {}\n');
   assert.match(out('acceptance'), /src\/test_widget_repository_adapter.py/m);
+});
+
+// -- tests
+
+test('tests: a ticked red step prints its class and file', () => {
+  assert.match(out('tests'), /^RU01 +CreateWidgetUseCaseTest {3}src\/CreateWidgetUseCaseTest.java$/m);
+});
+
+test('tests: a system step names its class by the first backticked name', () => {
+  assert.match(out('tests'), /^RS01 +CreateWidgetTest {3}src\/CreateWidgetTest.java$/m);
+});
+
+test('tests: an open red step is listed as open, without its class', () => {
+  const text = out('tests');
+  assert.match(text, /^ {2}\(open\) RU02$/m);
+  assert.doesNotMatch(text, /WidgetAssemblerTest/);
+});
+
+test('tests: no green step is listed', () => {
+  assert.doesNotMatch(out('tests'), /^G/m);
+});
+
+test('tests: --section narrows it', () => {
+  const text = out('tests', '--section', 'system');
+  assert.match(text, /^RS01 /m);
+  assert.doesNotMatch(text, /RU01|RI01/);
+});
+
+test('tests: a class with no file says so', () => {
+  rmSync(`${REPO}/src/CreateWidgetTest.java`);
+  assert.match(out('tests'), /^RS01 +CreateWidgetTest {3}\(not in the tree\)$/m);
+  writeFileSync(`${REPO}/src/CreateWidgetTest.java`, 'class CreateWidgetTest {}\n');
+});
+
+test('tests: --group is refused', () => {
+  const r = plan('tests', '--group', 'green');
+  assert.equal(r.code, 2);
+  assert.match(r.err, /narrow it with --section/);
+});
+
+test('tests: a section holding no red step says so', () => {
+  assert.equal(out('tests', '--section', 'nothing-is-named-so').trim(), 'no red step is in scope');
 });
 
 test('acceptance: one missing scenario still exits 1', () => {
@@ -666,6 +857,12 @@ test('validate takes a --file written with backslashes', () => {
 test('validate takes a bare plan path written with backslashes', () => {
   const r = freshPlan('validate', String.raw`docs\1-add-widget\plan.md`);
   assert.equal(r.code, 0, both(r));
+});
+
+test('snapshot take: a bare plan path written with backslashes is the plan, not a path to hash', () => {
+  const r = freshPlan('snapshot', 'take', 'start', 'src', String.raw`docs\1-add-widget\plan.md`);
+  assert.equal(r.code, 0, both(r));
+  assert.match(r.out, /^taken: start · tree [0-9a-f]{12} · paths: src$/);
 });
 
 // -- a repository reached under another spelling than the one git prints

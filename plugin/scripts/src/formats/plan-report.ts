@@ -5,7 +5,6 @@ import type { Item, Plan } from './plan-parse.ts';
 const GROUP_WIDTH = 28;
 const COUNT_WIDTH = 3;
 const ID_WIDTH = 6;
-const DEPTH_WIDTH = 3;
 
 // ---------------------------------------------------------------------------------------------- status
 
@@ -45,7 +44,7 @@ function has(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
 }
 
-function inScope(item: Item, scope: Scope): boolean {
+export function inScope(item: Item, scope: Scope): boolean {
   if (scope.group !== '' && !has(item.group, scope.group)) return false;
   if (scope.sections.length === 0) return true;
   return scope.sections.some((s) => s !== '' && has(item.section, s));
@@ -63,8 +62,9 @@ export function scopeProblem(plan: Plan, scope: Scope): string | null {
 }
 
 /**
- * The items that can start now, longest remaining chain first; with `all`, also what waits and on what.
- * Groups run in the order the plan lists them, so only the earliest group with open work in scope is offered.
+ * The items that can start now, longest remaining chain first, then the items that may ride with them; with
+ * `all`, also what waits and on what. Groups run in the order the plan lists them, so only the earliest group
+ * with open work in scope is offered.
  */
 export function nextLines(plan: Plan, scope: Scope, all: boolean): string[] {
   const first = plan.items.find((i) => !i.done && inScope(i, scope));
@@ -93,15 +93,40 @@ export function nextLines(plan: Plan, scope: Scope, all: boolean): string[] {
     }
   }
   for (const item of eligible) {
-    lines.push(`${item.id.padEnd(ID_WIDTH)} depth ${String(rank(item.id)).padEnd(DEPTH_WIDTH)} ${item.header}`);
+    lines.push(`${item.id.padEnd(ID_WIDTH)} ${item.header}`);
+  }
+  const riding = chained(plan, eligible, waiting);
+  for (const item of riding) {
+    const on = (waiting.get(item.id) ?? []).join(', ');
+    lines.push(`  (chain) ${item.id.padEnd(ID_WIDTH)} after ${on}  ${item.header}`);
   }
   if (all) {
     for (const item of plan.items) {
       const on = waiting.get(item.id);
-      if (on && inScope(item, scope)) lines.push(`  (waiting) ${item.id.padEnd(ID_WIDTH)} after ${on.join(', ')}`);
+      if (on && !riding.includes(item)) lines.push(`  (waiting) ${item.id.padEnd(ID_WIDTH)} after ${on.join(', ')}`);
     }
   }
   return lines;
+}
+
+/**
+ * The waiting items one agent can take together with what they wait on: every open dependency is eligible or
+ * chained itself, and sits in the item's own section, so the same agent type implements both. In plan order.
+ */
+function chained(plan: Plan, eligible: Item[], waiting: Map<string, string[]>): Item[] {
+  const startable = new Map(eligible.map((i) => [i.id, i.section]));
+  const found: Item[] = [];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const item of plan.items) {
+      const on = waiting.get(item.id);
+      if (!on || startable.has(item.id) || !on.every((d) => startable.get(d) === item.section)) continue;
+      startable.set(item.id, item.section);
+      found.push(item);
+      grew = true;
+    }
+  }
+  return plan.items.filter((i) => found.includes(i));
 }
 
 /** The longest chain of open work that starts at an item, the item counted. A cycle counts once. */

@@ -101,10 +101,29 @@ test('next offers the earliest group with open work, longest remaining chain fir
   }));
   assert.deepEqual(nextLines(p, { group: '', sections: [] }, true), [
     'group: Stabilization',
-    'ST02   depth 3   head',
-    'ST01   depth 1   leaf',
-    '  (waiting) ST03   after ST02',
-    '  (waiting) ST04   after ST03',
+    'ST02   head',
+    'ST01   leaf',
+    '  (chain) ST03   after ST02  middle · after: ST02',
+    '  (chain) ST04   after ST03  tail · after: ST03',
+  ]);
+});
+
+test('next chains an item only through its own section', () => {
+  const p = parse(stepMap({
+    'Green Phase': [
+      '#### TDD Unit Green Phase', '- [ ] GU01 · a', '- [ ] GU02 · b · after: GU01',
+      '#### TDD Integration Green Phase', '- [ ] GI01 · c · after: GU01', '- [ ] GI02 · d · after: GI01',
+      '- [ ] GI03 · e', '- [ ] GI04 · f · after: GI03, GU01',
+    ],
+  }));
+  assert.deepEqual(nextLines(p, { group: 'green', sections: [] }, true), [
+    'group: Green Phase',
+    'GU01   a',
+    'GI03   e',
+    '  (chain) GU02   after GU01  b · after: GU01',
+    '  (waiting) GI01   after GU01',
+    '  (waiting) GI02   after GI01',
+    '  (waiting) GI04   after GI03, GU01',
   ]);
 });
 
@@ -113,14 +132,14 @@ test('next scoped to a group or section offers only that part', () => {
     Stabilization: ['- [ ] ST01 · s'],
     'Green Phase': ['#### TDD Unit Green Phase', '- [ ] GU01 · u', '#### TDD System Test Green Phase', '- [ ] GS01 · s'],
   }));
-  assert.deepEqual(nextLines(p, { group: 'green', sections: [] }, false), ['group: Green Phase', 'GU01   depth 1   u', 'GS01   depth 1   s']);
-  assert.deepEqual(nextLines(p, { group: 'green', sections: ['unit'] }, false), ['group: Green Phase', 'GU01   depth 1   u']);
+  assert.deepEqual(nextLines(p, { group: 'green', sections: [] }, false), ['group: Green Phase', 'GU01   u', 'GS01   s']);
+  assert.deepEqual(nextLines(p, { group: 'green', sections: ['unit'] }, false), ['group: Green Phase', 'GU01   u']);
 });
 
 // A plan whose open items sit under no group used to answer "every item in scope is ticked": the completion signal.
 test('next on open items outside any group offers them', () => {
   assert.deepEqual(nextLines(parse('- [ ] ST01 · a'), { group: '', sections: [] }, false),
-    ['group: (ungrouped)', 'ST01   depth 1   a']);
+    ['group: (ungrouped)', 'ST01   a']);
 });
 
 test('an ambiguous or unmatched --group is refused with exit 2', () => {

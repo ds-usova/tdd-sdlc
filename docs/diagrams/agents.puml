@@ -1,91 +1,70 @@
-@startuml agents
+@startmindmap agents
 skinparam defaultFontName Helvetica
 skinparam shadowing false
-skinparam ArrowColor #444
-skinparam nodesep 25
-skinparam ranksep 90
-skinparam rectangle {
-  BackgroundColor #F4F6F8
-  BorderColor #888
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #BBBBBB
+<style>
+mindmapDiagram {
+  node {
+    BackgroundColor #FFFFFF
+    LineColor #888
+    Padding 8
+    Margin 6
+  }
+  arrow {
+    LineColor #888
+  }
+  .skill {
+    BackgroundColor #F4F6F8
+  }
+  .module {
+    BackgroundColor #FFF6DD
+    LineColor #B8860B
+  }
+  .review {
+    BackgroundColor #EAF3EA
+  }
 }
-skinparam component {
-  BackgroundColor #FFFFFF
-  BorderColor #888
-}
-skinparam package {
-  BackgroundColor #FFFFFF
-  BorderColor #BBB
-}
-top to bottom direction
-
-package "Skills (run in the session)" {
-  rectangle "init-conventions" as IC
-  rectangle "design-task" as DT
-  rectangle "plan-task" as PT
-  rectangle "implement-plan" as IP
-  rectangle "fix-bug" as FB
-  rectangle "rework" as RW
-  rectangle "upgrade-deps" as UD
-  rectangle "small-change" as SC
-}
-
-component "survey agent\n(general purpose)" as SV
-
-package "Review agents (write nothing)" {
-  component "grill-design" as GD
-  component "grill-frontend" as GF
-  component "review-plan" as RP
-  component "review-plan-facts" as RPF
-}
-
-package "Orchestrating agents (one per plan or file)" {
-  component "implement-plan-module" as IPM
-  component "fix-bug-module" as FBM
-  component "rework-module" as RWM
-  component "upgrade-deps-module" as UDM
-}
-
-rectangle "the close of a\nfix or rework" as CLOSE
-
-package "Step agents (one class, one pass)" {
-  component "stabilize" as ST
-  component "red-*\n(unit, integration, system)" as RED
-  component "green-*\n(unit, integration, system)" as GREEN
-  component "refactor" as RF
-  component "rework-step" as RWS
-  component "rework-move" as RWV
-}
-
-component "post-implementation\nsection agent\n(general purpose)" as PI
-
-IC --> SV : one per module
-DT --> GF : user interface
-DT --> GD : API, store, message
-PT --> RP : once, after the plan is written
-IP --> RP : offered re-review\nafter a plan edit
-RP --> RPF : one per review on\nexecuting model
-
-IP --> IPM : one per plan,\nshared/plan.md first
-FB --> FBM : one per fix.md,\nshared/fix.md first
-RW --> RWM : one per steps file,\nshared/steps.md first
-UD --> UDM : one per steps file,\nshared/steps.md first
-
-IPM --> ST : one or safe waves,\nStage 1
-IPM --> RED : waves, Stage 2
-IPM --> GREEN : waves, Stage 3
-IPM --> RF : one, Stage 4
-IPM --> PI : one per section,\nStage 5
-IPM ..> RED : reproduction,\nstage boundary
-
-RWM --> RWS : one per step or stub bundle,\nmodel by kind
-RWM --> RED : copy cover,\nwaves
-RWM --> RWV : copies,\nwaves
-
-FB --> CLOSE
-RW --> CLOSE
-UD --> RED : reproduction
-CLOSE --> RF : one per module
-CLOSE --> RED : reproduction
-
-SC --> RED : one scenario,\none type
-@enduml
+</style>
+* the user,\nin the session
+** <b>init-conventions</b> <<skill>>
+*** <b>general-purpose agent</b>\none per module, to survey it
+** <b>design-task</b> <<skill>>
+*** <b>grill-design</b>\nAPI, store, message <<review>>
+*** <b>grill-frontend</b>\nuser interface <<review>>
+** <b>plan-task</b> <<skill>>
+*** <b>review-plan</b>\nonce, after the plan is written <<review>>
+**** <b>review-plan-facts</b>\none per review <<review>>
+** <b>implement-plan</b> <<skill>>
+*** <b>review-plan</b>\noffered after a plan edit <<review>>
+*** <b>implement-plan-module</b>\none per plan, shared/plan.md first <<module>>
+**** Stage 1\n<b>stabilize</b>, one or safe waves
+**** Stage 2\n<b>red-*</b>, in waves
+**** Stage 3\n<b>green-*</b>, in waves
+**** a later gate finds a failing class\n<b>green-system</b>, one per failing class
+**** Stage 4\n<b>refactor</b>, one
+**** Stage 5\n<b>general-purpose agent</b>, one per\nsection of post-implementation steps
+**** a step reported a defect\n<b>red-*</b>, one per reproduction
+** <b>fix-bug</b> <<skill>>
+*** <b>fix-bug-module</b>\none per fix.md, shared/fix.md first <<module>>
+*** at the close\n<b>refactor</b>, one per module
+*** at the close\n<b>red-*</b>, one per reproduction
+** <b>rework</b> <<skill>>
+*** <b>rework-module</b>\none per steps file, shared/steps.md first <<module>>
+**** <b>rework-step</b>\none per step or stub bundle
+**** <b>rework-move</b>\ncopies, in waves
+**** <b>red-*</b>\na copy's cover, in waves
+*** at the close\n<b>refactor</b>, one per module
+*** at the close\n<b>red-*</b>, one per reproduction
+** <b>upgrade-deps</b> <<skill>>
+*** <b>upgrade-deps-module</b>\none per steps file, shared/steps.md first <<module>>
+*** <b>red-*</b>\none per reproduction
+** <b>small-change</b> <<skill>>
+*** <b>red-*</b>\none scenario, one type
+legend right
+|<#F4F6F8>            | a skill, run in the session |
+|<#EAF3EA>            | a review agent: it writes nothing |
+|<#FFF6DD>            | an orchestrating agent: one per plan or steps file |
+|<#FFFFFF>            | a step agent, or a general-purpose one |
+endlegend
+@endmindmap

@@ -15,14 +15,14 @@ scenario named. Nothing here reads the task inputs — the plan carries everythi
 <img src="diagrams/implement-plan-pipeline.svg" alt="One pipeline: stabilize, red, green, refactor, after-change steps, each followed by its gate" width="300">
 </p>
 
-Each stage ends with a *gate*: a command — build, suite, test count, architecture check — whose
+Each stage ends with a *gate*: a command — build, tests, architecture check, a diff of the tests — whose
 real output decides whether the next stage runs. The pipeline runs it itself, never taking a step agent's word.
 A yellow box in the diagram is a gate.
 
 - **Stabilize**
   - Writes contracts, migrations, stubs: everything the module needs to compile before any test exists.
   - May disable a test whose behaviour the plan replaces; re-enables it before the pipeline ends.
-  - *Gate: the module compiles and the pre-existing suite is green.*
+  - *Gate: the module compiles, no test was lost, and the tests the change can reach are green.*
 - **Red**
   - One step per class writes its test class.
   - Steps run in *waves* — batches of concurrent agents, sized by the concurrency limit your conventions set.
@@ -31,13 +31,20 @@ A yellow box in the diagram is a gate.
 - **Green**
   - One step per class writes the class until its test class passes.
   - Steps are ordered by the plan's `after:` field: a step lists the classes its tests call unmocked, and starts
-    only once those are green.
-  - System-test green steps run one at a time; each may change code anywhere in the module.
-  - *Gate: the suite is green.*
+    only once those are green. A step and the step it waits on may share one agent when both are the same kind.
+  - System test classes run together first. A failing one gets an agent, one at a time. Each agent may change
+    code anywhere in the module, so the next failing class is run again before it gets one.
+  - A step still blocked after its escalation ends the pipeline here, for your decision.
+  - *Gate: no test was lost, and the plan's test classes are green. They run again only where code moved
+    after they passed.*
 - **Refactor**
-  - One pass cleans the whole diff, with the suite as the safety net.
-  - *Gate: the suite is green with the same test count, and no stub marker remains in a file stabilization
-    recorded — a stub no scenario covered would otherwise ship as a stub.*
+  - One pass cleans the whole diff. It runs the tests of what it changes.
+  - *Gate: no test was removed, disabled or weakened.*
+- **Wrap-up**
+  - Runs the plan's closing steps, performance tests first.
+  - *Gate: the whole suite is green, in the full run after the baseline, and no stub marker remains in a file
+    stabilization recorded — a stub no scenario covered would otherwise ship as a stub.*
+  - A red run is repaired class by class, and the suite runs once more.
 
 Three test types, each with its own red agent and its own green agent:
 
@@ -66,9 +73,10 @@ measured and with what, and which model runs each step.
 The task level gates the plans, lands `shared/plan.md` first if there is one — whatever crosses between modules,
 such as a schema both builds read — then runs one `implement-plan-module` agent per plan, concurrently up to the cap
 the conventions set, two where they set none. Each agent runs one pipeline. Each pipeline's whole-plan guardrail is
-the last full suite run its module gets. A pipeline writes only inside its module, so nothing moves that module's tree
-after it returns. The task level then checks one thing: no open item in any plan. Then it archives. A module whose
-files moved after its guardrail is a defect. Its suite is rerun and the defect is reported.
+the last full suite run its module gets. The shared plan's pipeline runs none; a module only it touched gets its
+run at the end of the task. A pipeline writes only inside its module, so nothing moves that module's tree after
+it returns. The task level then checks that no item is open in any plan, and that no module's files moved after
+its last suite run. A module whose files moved has its suite rerun. Then it archives.
 
 *Diagram sources: [`implement-plan-task.puml`](diagrams/implement-plan-task.puml),
 [`implement-plan-pipeline.puml`](diagrams/implement-plan-pipeline.puml). Re-render with `diagrams/render.sh`.*

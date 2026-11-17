@@ -38,14 +38,22 @@ export function testClassExists(io: Io, files: string[], ref: string): boolean {
 
 /** True when a text file holds `word` with no letter, digit or underscore either side. Binary files never do. */
 export function namesWord(io: Io, file: string, word: string): boolean {
+  const text = textOf(io, file);
+  return text !== null && holdsWord(text, word);
+}
+
+/** A file's text; null for a binary file, and for one git lists but the disk no longer holds. */
+function textOf(io: Io, file: string): string | null {
   let bytes: Buffer;
   try {
     bytes = readFileSync(`${io.repoRoot}/${file}`);
   } catch {
-    return false; // listed by git but deleted from the disk
+    return null;
   }
-  if (bytes.includes(0)) return false;
-  const text = bytes.toString('utf8');
+  return bytes.includes(0) ? null : bytes.toString('utf8');
+}
+
+function holdsWord(text: string, word: string): boolean {
   const isWordChar = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9_]/.test(c);
   for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + 1)) {
     if (!isWordChar(text[i - 1]) && !isWordChar(text[i + word.length])) return true;
@@ -59,10 +67,12 @@ export function namesWord(io: Io, file: string, word: string): boolean {
  */
 export class ClassFiles {
   private readonly io: Io;
-  private listing: string[] | null = null;
+  private listing: string[] | null;
 
-  constructor(io: Io) {
+  /** `listing` is the project's files where the caller has listed them already. */
+  constructor(io: Io, listing: string[] | null = null) {
     this.io = io;
+    this.listing = listing;
   }
 
   /** Listed once, at the first class looked for. Outside a git repository: exit 3. */
@@ -86,6 +96,18 @@ export class ClassFiles {
     const named = this.files().find((f) => isNamed(f, cls) || isNamed(f, simple));
     if (named) return named;
     return this.files().find((f) => namesWord(this.io, f, simple)) ?? '';
+  }
+
+  /** Every file whose text names a word as a whole word, per word. Each file is read once for all of them. */
+  naming(words: string[]): Map<string, string[]> {
+    const holders = new Map<string, string[]>(words.map((w) => [w, []]));
+    if (words.length === 0) return holders;
+    for (const file of this.files()) {
+      const text = textOf(this.io, file);
+      if (text === null) continue;
+      for (const [word, files] of holders) if (holdsWord(text, word)) files.push(file);
+    }
+    return holders;
   }
 }
 

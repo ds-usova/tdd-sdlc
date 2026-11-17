@@ -73,8 +73,8 @@ Work through the checklist in this exact order.
 - Confirm a step that pins the shape of a **library-generated** contract — a schema derived from a signature, a
   wire form a serializer emits — was written against the generator, not against the declaration; read the
   generator and flag a shape it would not produce.
-- Confirm the Stabilization group leaves the pre-existing suite where `templates/stabilization-exit.md` requires —
-  green, the total unchanged except for named deletions — and not merely compiling. Two things break that without
+- Confirm the Stabilization group leaves the pre-existing tests where `templates/stabilization-exit.md` requires,
+  and not merely compiling. Two things break that without
   breaking the build: a Stabilization item that removes or narrows a schema object — a table, a column, a
   constraint — while a statement some pre-existing test still runs reads it and no Stabilization item rewrites
   that statement; and a signature or constructor change that leaves a pre-existing test failing rather than

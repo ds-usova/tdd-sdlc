@@ -20,8 +20,8 @@ module plan: safe write-set waves;
 :Compile after each
 module stabilization wave;<<gate>>
 :Gate: compiles,
-architecture test,
-pre-existing suite;<<gate>>
+architecture test, no test lost,
+start-up, tests the change reaches;<<gate>>
 note right
   every gate runs the commands
   your **build.md** names
@@ -33,19 +33,38 @@ in parallel waves;
 its expected RED result;<<gate>>
 :Green unit + integration
 in project-defined compatible bundles;
-while (system step remains?) is (yes)
-  :Run its focused test class;
-  if (green?) then (yes)
-    :Tick without an agent;
-  else (no)
-    :Run one system-green agent;
-  endif
-endwhile (no)
-:Gate: full suite green;<<gate>>
+if (a unit or integration step,\nred or green, is blocked?) then (yes)
+  :Return for a decision;
+  stop
+else (no)
+endif
+:Run the system test classes together;
+if (a class fails?) then (yes)
+  :Run one system-green agent
+  for the first failing class;
+  while (another class\nfailed in that run?) is (yes)
+    :Run it alone;
+    if (green?) then (yes)
+      :Tick without an agent;
+    else (no)
+      :Run one system-green agent;
+    endif
+  endwhile (no)
+else (no)
+endif
+if (a system step is blocked?) then (yes)
+  :Return for a decision;
+  stop
+else (no)
+endif
+:Gate: no test lost,
+the plan's test classes green,
+run again where code moved
+after they passed;<<gate>>
 :Refactor
 one agent, whole diff;
-:Gate: still green,
-same test count;<<gate>>
+:Gate: no test removed,
+disabled or weakened;<<gate>>
 :Post-implementation
 performance figures,
 build, coverage;
@@ -54,5 +73,13 @@ note right
   the steps your **follow-up.md**
   gave the plan
 end note
+:Gate: the full suite green,
+no stub left;<<gate>>
+if (a class fails?) then (yes)
+  :Revert a refactoring, add the missing
+  steps, or run one system-green agent;
+  :Gate: the full suite once more;<<gate>>
+else (no)
+endif
 stop
 @enduml

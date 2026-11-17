@@ -30,6 +30,12 @@ the header's **Assigned items** line, or of the `Steps:` line where no header wa
 Each script sits at `scripts/<name>/<name>.sh` under `${CLAUDE_PLUGIN_ROOT}` (left unexpanded:
 [`sub-agents.md`](sub-agents.md), **Your host**) when installed as a plugin, under `.claude/` in a plain checkout.
 
+What a step calls a class and a test class is [`step-formats.md`](step-formats.md), **A Class**.
+
+**A failing class is not a step.** Where `green-system` is handed a test class instead of a system step, put the
+class on one `Failing class:` line. Put the green item that owns the class on the `Steps:` line. Write no `Steps:`
+line where no item owns it. The hook then assigns that item, or `none`.
+
 For a module agent that owns a whole work file, name that file in the prompt. The hook assigns every item still
 open in it. A reproduction brief with no checklist items records `none`.
 

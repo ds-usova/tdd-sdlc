@@ -211,6 +211,49 @@ Write the covers in docs/7-rework/module-a/steps.md. It waited on WK01.`)), 'Ass
 Apply docs/7-rework/module-a/steps.md.`)), 'Assigned items: WK01 WK02 WK03'));
 });
 
+test('the assignment hook on a failing class handed to green-system', async (t) => {
+  mkdirSync(join(P, 'docs/8-failing'), { recursive: true });
+  copyFileSync(join(TESTS, 'fixtures/plan/good/docs/1-add-widget/plan.md'), join(P, 'docs/8-failing/plan.md'));
+  const PLAN = 'The plan is docs/8-failing/plan.md.';
+  const failing = (text: string): string | null => agentHook('green-system', 'a failing class', text);
+
+  for (const id of ['GU01', 'GI02', 'GS01']) {
+    await t.test(`the green step ${id} that owns the class is assigned`, () => hasLine(header(failing(
+      `Steps: ${id}\nFailing class: WidgetTest\n${PLAN}`)), `Assigned items: ${id}`));
+  }
+  await t.test('a class no step owns is assigned no item', () => {
+    const out = failing(`Failing class: LegacyWidgetTest\n${PLAN}`);
+    assert.equal(output(out).permissionDecision, 'allow');
+    hasLine(header(out), 'Assigned items: none');
+    hasLine(header(out), 'Work file: docs/8-failing/plan.md');
+  });
+  await t.test('a system step named in prose is not assigned', () => hasLine(header(failing(
+    `Failing class: LegacyWidgetTest\n${PLAN} The system steps modified what GS01 names.`)), 'Assigned items: none'));
+  await t.test('nor is one named in prose beside the Steps line', () => hasLine(header(failing(
+    `Steps: GU01\nFailing class: WidgetTest\n${PLAN} GS01 modified Widget.`)), 'Assigned items: GU01'));
+  for (const line of ['- Failing class: WidgetTest', '**Failing class:** WidgetTest', 'failing class: WidgetTest']) {
+    await t.test(`the line written as '${line}' is read`, () => hasLine(header(failing(`${line}\n${PLAN}`)),
+      'Assigned items: none'));
+  }
+  await t.test('an ID the plan does not hold is denied', () => {
+    assert.match(output(failing(`Steps: GU99\nFailing class: WidgetTest\n${PLAN}`)).permissionDecisionReason ?? '',
+      /GU99 is not an item/);
+  });
+  await t.test('a red step on the Steps line is no owner: no item is assigned', () => hasLine(header(failing(
+    `Steps: RU01\nFailing class: WidgetTest\n${PLAN}`)), 'Assigned items: none'));
+  await t.test('without the line a unit step is still denied', () => {
+    const out = output(failing(`Steps: GU01\n${PLAN}`));
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason ?? '', /no assigned item IDs match green-system/);
+  });
+  await t.test('without the line a system step is assigned as before', () => hasLine(header(failing(
+    `Steps: GS01\n${PLAN}`)), 'Assigned items: GS01'));
+  await t.test('the line means nothing to another agent', () => {
+    assert.equal(output(agentHook('green-unit', 'a failing class', `Failing class: WidgetTest\n${PLAN}`))
+      .permissionDecision, 'deny');
+  });
+});
+
 // ---------------------------------------------------------------- the commit-message and archive hooks
 
 /** Runs a hook that refuses a command: "deny: <reason>" or "allow". */

@@ -35,6 +35,10 @@ const AGENTS: { [agent: string]: string } = {
 
 const PLAN_AGENTS = ['implement-plan-module', 'stabilize', 'green-unit', 'green-integration', 'green-system'];
 
+/** The agent a failing test class may be handed to in place of a step, and the steps that may own such a class. */
+const FAILING_CLASS_AGENT = 'green-system';
+const GREEN_PREFIXES = [STEP_PREFIX.greenUnit, STEP_PREFIX.greenIntegration, STEP_PREFIX.greenSystem];
+
 const fail = (why: string): string => `Assignment header could not be derived: ${why}`;
 
 export function validateAgentAssignment(input: Obj, _env: HookEnv): string | null {
@@ -89,9 +93,14 @@ function checkAssignment(
 
   let items = a.items;
   if (!reason && items.length === 0) {
-    // A red agent outside a plan may be a reproduction brief: it is assigned no item.
+    // A red agent outside a plan may be a reproduction brief: it is assigned no item. Nor is a failing class
+    // no step owns.
     if (agent.startsWith('red-') && a.workflow !== 'implement-plan') items = ['none'];
-    else reason = fail(`no assigned item IDs match ${agent}.`);
+    else if (a.failingClass) items = ['none'];
+    else if (agent === FAILING_CLASS_AGENT) {
+      const hint = 'A failing class is handed over on a `Failing class:` line.';
+      reason = fail(`no assigned item IDs match ${agent}. ${hint}`);
+    } else reason = fail(`no assigned item IDs match ${agent}.`);
   }
   if (!reason && items[0] !== 'none' && a.held) {
     const missing = items.find((id) => !a.held!.has(id));
@@ -108,6 +117,8 @@ interface Derived {
   items: string[];
   /** Every item ID the work file holds; null when it does not exist. */
   held: Set<string> | null;
+  /** The prompt hands over a failing test class in place of a step: it carries a `Failing class:` line. */
+  failingClass: boolean;
 }
 
 function derive(agent: string, prompt: string, inRoot: (path: string) => string): Derived {
@@ -126,7 +137,9 @@ function derive(agent: string, prompt: string, inRoot: (path: string) => string)
   else {
     candidates = steps('rework|upgrade');
     const [first] = candidates;
-    if (first === undefined) return { workflow: 'small-change', workFile: 'none', items: [], held: null };
+    if (first === undefined) {
+      return { workflow: 'small-change', workFile: 'none', items: [], held: null, failingClass: false };
+    }
     // A steps file's workflow is the main file its task directory holds, not a word in the prompt.
     const task = first.split('/').slice(0, 2).join('/');
     workflow = isFileAt(inRoot(`${task}/upgrade.md`)) ? 'upgrade-deps' : 'rework';
@@ -136,16 +149,21 @@ function derive(agent: string, prompt: string, inRoot: (path: string) => string)
   // else: a reproduction brief in a rework names steps in prose without covering them.
   const coversCopy = agent.startsWith('red-') && workflow === 'rework';
   const prefix = coversCopy ? REWORK_PREFIX : own(AGENTS, agent);
-  const assigned = prefix ? promptItems(prompt, prefix, coversCopy) : [];
+  // A failing class is owned by a green step of any type, named on the `Steps:` line or not at all: the rest of
+  // the prompt names system steps without assigning them.
+  const failingClass = agent === FAILING_CLASS_AGENT && labelledLine(prompt.split('\n'), 'failing class') !== undefined;
+  let assigned: string[] = [];
+  if (failingClass) assigned = GREEN_PREFIXES.flatMap((p) => promptItems(prompt, p, true));
+  else if (prefix) assigned = promptItems(prompt, prefix, coversCopy);
 
   // Of the files named, the first that holds every item the prompt assigns: a shared step may be named
   // after its module's file. Without such a file, the first named.
   const read = candidates.map((file) => ({ file, items: fileItems(workflow, inRoot(file)) }));
   const chosen = (assigned.length > 0 && read.find((r) => r.items && assigned.every((id) => r.items!.held.has(id))))
     || read[0];
-  if (!chosen) return { workflow, workFile: '', items: [], held: null };
+  if (!chosen) return { workflow, workFile: '', items: [], held: null, failingClass };
   const items = prefix ? assigned : (chosen.items?.open ?? []);
-  return { workflow, workFile: chosen.file, items, held: chosen.items?.held ?? null };
+  return { workflow, workFile: chosen.file, items, held: chosen.items?.held ?? null, failingClass };
 }
 
 /**
@@ -167,12 +185,18 @@ export function promptItems(prompt: string, prefix: string, stepsOnly: boolean):
 }
 
 /**
- * The IDs on the first `Steps:` line. The line may be bulleted, bold either side of the colon, or
- * lowercase. A range lists every ID in it; one more than 500 wide is ignored.
+ * What follows the label on the first line that starts with it: `Steps: RU01`. The line may be bulleted, bold
+ * either side of the colon, and in any letter case. Undefined when no line carries the label.
  */
+function labelledLine(lines: string[], label: string): string | undefined {
+  const words = label.split(' ').join(`${SPACE}+`);
+  const head = new RegExp(`^[ \\t\\v\\f\\r>]*([-*]${SPACE}+)?(\\*\\*)?${words}(:\\*\\*|\\*\\*:|:)(.*)$`, 'i');
+  return lines.map((l) => head.exec(l)?.[4]).find((r) => r !== undefined);
+}
+
+/** The IDs on the first `Steps:` line. A range lists every ID in it; one more than 500 wide is ignored. */
 function stepsLine(lines: string[], prefix: string): string[] {
-  const head = new RegExp(`^[ \\t\\v\\f\\r>]*([-*]${SPACE}+)?(\\*\\*)?[Ss][Tt][Ee][Pp][Ss](:\\*\\*|\\*\\*:|:)(.*)$`);
-  const rest = lines.map((l) => head.exec(l)?.[4]).find((r) => r !== undefined);
+  const rest = labelledLine(lines, 'steps');
   if (rest === undefined) return [];
   const one = new RegExp(`^${prefix}[0-9][0-9]+$`);
   const range = new RegExp(`^${prefix}([0-9][0-9]+)-${prefix}([0-9][0-9]+)$`);

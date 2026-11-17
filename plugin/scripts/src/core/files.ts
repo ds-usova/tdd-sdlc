@@ -11,7 +11,7 @@ import { StringDecoder } from 'node:string_decoder';
 import type { Io } from './io.ts';
 import { die, reason } from './io.ts';
 import { cleanLines, splitLines, unended, unmark } from './lines.ts';
-import { below, isDirAt, isFileAt, nativePath, slashed } from './paths.ts';
+import { asOnDisk, below, isDirAt, isFileAt, nativePath, slashed } from './paths.ts';
 
 /** The path Node opens: a Git Bash spelling made native, a relative one read against the working directory. */
 export function resolvePath(io: Io, path: string): string {
@@ -131,4 +131,9 @@ export function repoRelative(io: Io, path: string, top: boolean): string {
   if (top && rel === '') return '.';
   if (!rel) die(`${path} is outside the repository`);
   return rel;
+}
+
+/** The same, spelled as the disk lists it, for a path that is recorded and compared with later ones. */
+export function recordedPath(io: Io, path: string): string {
+  return asOnDisk(io.repoRoot, repoRelative(io, path, true));
 }

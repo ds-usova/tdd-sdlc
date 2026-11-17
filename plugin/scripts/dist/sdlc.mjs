@@ -22,7 +22,7 @@ function reason(e) {
 // plugin/scripts/src/core/files.ts
 import {
   closeSync,
-  existsSync,
+  existsSync as existsSync2,
   openSync,
   readFileSync,
   readSync,
@@ -57,7 +57,7 @@ function cleanLines(text) {
 
 // plugin/scripts/src/core/paths.ts
 import { execFileSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 function slashed(s) {
@@ -89,6 +89,16 @@ function canonical(path) {
   const real = resolved2(nativePath(path));
   return process.platform === "win32" ? real.toLowerCase() : real;
 }
+function under(dir, path) {
+  return dir === "." || path === dir || path.startsWith(`${dir}/`);
+}
+function realPath(path) {
+  try {
+    return slashed(realpathSync.native(nativePath(path)));
+  } catch {
+    return path;
+  }
+}
 function below(dir, path) {
   if (path === dir) return "";
   if (path.startsWith(`${dir}/`)) return path.slice(dir.length + 1);
@@ -98,6 +108,26 @@ function below(dir, path) {
     if (canonical(p) === target) return path.slice(p.length).replace(/^\//, "");
     if (slashed(dirname(p)) === p) return null;
   }
+}
+function asOnDisk(dir, rel) {
+  const same = (a, b) => a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+  const parts = rel.split("/");
+  let at = nativePath(dir);
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i] ?? "";
+    if (part === "." || part === "") continue;
+    if (!existsSync(`${at}/${part}`)) break;
+    let listed;
+    try {
+      listed = readdirSync(at);
+    } catch {
+      break;
+    }
+    const found = listed.includes(part) ? part : listed.find((name) => same(name, part)) ?? part;
+    parts[i] = process.platform === "darwin" ? found.normalize("NFC") : found;
+    at = `${at}/${found}`;
+  }
+  return parts.join("/");
 }
 function dirOf(path) {
   const i = path.lastIndexOf("/");
@@ -146,7 +176,7 @@ function isDir(io, path) {
   return isDirAt(resolvePath(io, path));
 }
 function exists(io, path) {
-  return existsSync(resolvePath(io, path));
+  return existsSync2(resolvePath(io, path));
 }
 function readRawLines(io, path) {
   return splitLines(readFileSync(resolvePath(io, path), "utf8"));
@@ -217,6 +247,9 @@ function repoRelative(io, path, top) {
   if (top && rel === "") return ".";
   if (!rel) die(`${path} is outside the repository`);
   return rel;
+}
+function recordedPath(io, path) {
+  return asOnDisk(io.repoRoot, repoRelative(io, path, true));
 }
 
 // plugin/scripts/src/core/lookup.ts
@@ -812,13 +845,13 @@ function formatLineProblem(name, lines) {
 }
 
 // plugin/scripts/src/core/search.ts
-import { readFileSync as readFileSync2, readdirSync } from "node:fs";
+import { readFileSync as readFileSync2, readdirSync as readdirSync2 } from "node:fs";
 function findInTree(root, wanted, skipDirs, skipFiles) {
   const found = /* @__PURE__ */ new Set();
   const walk = (dir) => {
     let entries2;
     try {
-      entries2 = readdirSync(dir, { withFileTypes: true });
+      entries2 = readdirSync2(dir, { withFileTypes: true });
     } catch {
       return;
     }
@@ -848,7 +881,7 @@ function findFiles(io, dir, names, depth) {
   const walk = (rel, level) => {
     let entries2;
     try {
-      entries2 = readdirSync(resolvePath(io, rel), { withFileTypes: true });
+      entries2 = readdirSync2(resolvePath(io, rel), { withFileTypes: true });
     } catch {
       return;
     }
@@ -871,8 +904,8 @@ function inFlight(io, file, depth) {
   });
 }
 function oneInFlight(io, search) {
-  const owner = search.owner ?? ((p) => p);
-  const found = [...new Set(inFlight(io, search.file, search.depth).map(owner))];
+  const owner2 = search.owner ?? ((p) => p);
+  const found = [...new Set(inFlight(io, search.file, search.depth).map(owner2))];
   const [one, ...others] = found;
   if (one === void 0) die(search.none, search.noneCode ?? 2);
   if (others.length > 0) {
@@ -1135,15 +1168,22 @@ function validateDir(io, cli, dir, log) {
 
 // plugin/scripts/src/core/git.ts
 import { execFileSync as execFileSync2 } from "node:child_process";
-import { unlinkSync as unlinkSync2 } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync as existsSync3, unlinkSync as unlinkSync2 } from "node:fs";
 import { isAbsolute as isAbsolute3, join as join2 } from "node:path";
 function git(cwd, args, options2 = {}) {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  if (options2.index !== void 0) env.GIT_INDEX_FILE = options2.index;
   try {
     return execFileSync2("git", args, {
       cwd: nativeDir(cwd),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      ...options2
+      env,
+      maxBuffer: options2.maxBuffer
     });
   } catch {
     return null;
@@ -1169,12 +1209,45 @@ function gitShow(root, commit2, path) {
 function projectFiles(root) {
   const listing = git(root, ["ls-files", "-co", "--exclude-standard", "-z"], { maxBuffer: 256 * 1024 * 1024 });
   if (listing === null) return null;
-  return listing.split("\0").filter((f) => f !== "" && !f.startsWith("docs/")).sort();
+  const listed = listing.split("\0").filter((f) => f !== "");
+  const untracked = listed.filter((f) => f.endsWith("/")).map((f) => f.slice(0, -1));
+  const nested = [.../* @__PURE__ */ new Set([...untracked, ...gitlinks(root), ...ignoredRepos(root)])];
+  const files = listed.filter((f) => !f.endsWith("/") && !f.startsWith("docs/") && !nested.includes(f));
+  const own2 = commonDir(root);
+  for (const dir of nested) {
+    const at = `${root}/${dir}`;
+    const inside2 = isRepoTop(at) && commonDir(at) !== own2 ? projectFiles(at) : null;
+    for (const f of inside2 ?? []) files.push(`${dir}/${f}`);
+  }
+  return files.sort();
 }
-function treeHash(root, paths2) {
+function gitlinks(root) {
+  const staged = git(root, ["ls-files", "-s", "-z"], { maxBuffer: 256 * 1024 * 1024 }) ?? "";
+  return staged.split("\0").filter((l) => l.startsWith("160000 ")).map((l) => l.slice(l.indexOf("	") + 1));
+}
+function ignoredRepos(root) {
+  const ignored = git(
+    root,
+    ["ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"],
+    { maxBuffer: 256 * 1024 * 1024 }
+  ) ?? "";
+  return ignored.split("\0").filter((f) => f.endsWith("/")).map((f) => f.slice(0, -1)).filter((dir) => existsSync3(join2(nativeDir(root), dir, ".git")));
+}
+function commonDir(cwd) {
+  const dir = line(git(cwd, ["rev-parse", "--git-common-dir"]));
+  if (dir === null || dir === "") return null;
+  return canonical(isAbsolute3(dir) || /^[A-Za-z]:/.test(dir) ? dir : join2(nativeDir(cwd), dir));
+}
+function isRepoTop(dir) {
+  return isDirAt(nativePath(dir)) && git(dir, ["rev-parse", "--show-prefix"])?.trim() === "";
+}
+function isIgnored(root, path) {
+  return git(root, ["check-ignore", "-q", "--no-index", "--", path]) !== null;
+}
+function treeHash(root, paths2, without = []) {
   const dir = gitDir(root);
   if (dir === null) return null;
-  const index = `${dir}/index.plan-tmp.${process.pid}`;
+  const index = `${dir}/index.plan-tmp.${process.pid}.${randomUUID()}`;
   const removeIndex = () => {
     try {
       unlinkSync2(index);
@@ -1183,12 +1256,89 @@ function treeHash(root, paths2) {
   };
   removeIndex();
   try {
-    const env = { ...process.env, GIT_INDEX_FILE: index };
-    if (git(root, ["add", "-A", "--", ...paths2], { env }) === null) return null;
-    return git(root, ["write-tree"], { env })?.trim() ?? null;
+    const staged = paths2.filter((p) => existsSync3(join2(nativeDir(root), p)) && !isIgnored(root, p));
+    const add2 = ["-c", "core.safecrlf=false", "add", "-A", "--", ...staged, ...without.map((p) => `:(exclude)${p}`)];
+    if (staged.length > 0 && git(root, add2, { index }) === null) return null;
+    return git(root, ["write-tree"], { index })?.trim() ?? null;
   } finally {
     removeIndex();
   }
+}
+function repoAt(path) {
+  let dir = path;
+  while (!isDirAt(nativePath(dir))) {
+    const up = dirOf(dir);
+    if (up === dir || up === ".") return null;
+    dir = up;
+  }
+  const found = topLevel(dir);
+  if (found === null) return null;
+  const top = slashed(found);
+  const rel = below(top, path) ?? below(top, realPath(path));
+  return rel === null ? null : { top, rel: rel === "" ? "." : rel };
+}
+var KEPT = "refs/tdd-sdlc";
+function keepTree(top, owner2, hash) {
+  return git(top, ["update-ref", `${KEPT}/${owner2}/${hash}`, hash]) !== null;
+}
+function hasTree(top, hash) {
+  return git(top, ["cat-file", "-e", `${hash}^{tree}`]) !== null;
+}
+function dropTree(top, owner2, hash) {
+  git(top, ["update-ref", "-d", `${KEPT}/${owner2}/${hash}`]);
+}
+function treeChanges(top, from, to, paths2) {
+  const out = git(top, ["diff-tree", "-r", "-M", "--name-status", "-z", from, to], { maxBuffer: 256 * 1024 * 1024 });
+  if (out === null) return null;
+  const inPaths = (file) => paths2.some((p) => under(p, file));
+  return allChanges(out).filter((c) => inPaths(c.path) || c.from !== void 0 && inPaths(c.from));
+}
+function allChanges(out) {
+  const words = out.split("\0");
+  const changes = [];
+  for (let i = 0; i + 1 < words.length; i += 2) {
+    const status4 = (words[i] ?? "")[0];
+    const path = words[i + 1] ?? "";
+    if (status4 === "R" || status4 === "C") {
+      const now = words[i + 2] ?? "";
+      changes.push(status4 === "R" ? { kind: "renamed", path: now, from: path } : { kind: "added", path: now });
+      i += 1;
+    } else {
+      changes.push({ kind: status4 === "A" ? "added" : status4 === "D" ? "deleted" : "modified", path });
+    }
+  }
+  return changes;
+}
+function treePatch(top, from, to, paths2, prefix = "") {
+  const changes = treeChanges(top, from, to, paths2);
+  if (changes === null) return null;
+  const below2 = prefix === "" ? "" : `${prefix}/`;
+  const shape = ["-r", "-M", "-p", "--no-color", `--src-prefix=a/${below2}`, `--dst-prefix=b/${below2}`];
+  let text = "";
+  for (const files of batches(changes.map((c) => c.from === void 0 ? [c.path] : [c.from, c.path]))) {
+    const diff = ["-c", "core.quotepath=false", "--literal-pathspecs", "diff-tree", ...shape, from, to, "--", ...files];
+    const out = git(top, diff, { maxBuffer: 256 * 1024 * 1024 });
+    if (out === null) return null;
+    text += out;
+  }
+  return text;
+}
+var ARGUMENTS = 16e3;
+function batches(groups) {
+  const all = [];
+  let size = 0;
+  for (const group of groups) {
+    const length = group.reduce((n, file) => n + file.length + 3, 0);
+    const last = all[all.length - 1];
+    if (last === void 0 || size + length > ARGUMENTS) {
+      all.push([...group]);
+      size = length;
+    } else {
+      last.push(...group);
+      size += length;
+    }
+  }
+  return all;
 }
 
 // plugin/scripts/src/core/node-floor.ts
@@ -1204,7 +1354,7 @@ function refuseOldNode(argv, version) {
 }
 
 // plugin/scripts/src/cost/cost.ts
-import { existsSync as existsSync3, readFileSync as readFileSync6 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
 import { homedir } from "node:os";
 import { basename as basename2, dirname as dirname3, join as join3, resolve as resolve2 } from "node:path";
 
@@ -1656,7 +1806,7 @@ function rowsToModels(rows, bundled) {
 }
 
 // plugin/scripts/src/cost/rates-cache.ts
-import { existsSync as existsSync2, mkdirSync, readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync4, mkdirSync, readFileSync as readFileSync4 } from "node:fs";
 import { dirname as dirname2 } from "node:path";
 
 // plugin/scripts/src/cost/rates.ts
@@ -1701,7 +1851,7 @@ function readObject(path) {
 }
 function currentRates(files) {
   const bundled = readObject(files.bundled) ?? {};
-  const cache = existsSync2(files.cache) ? readObject(files.cache) : null;
+  const cache = existsSync4(files.cache) ? readObject(files.cache) : null;
   if (!cache) return bundled;
   return { ...cache, models: deepMerge(or(bundled.models, {}), or(cache.models, {})) };
 }
@@ -2737,12 +2887,12 @@ function runCost(io, argv, env) {
   const files = pricingFiles(env);
   if (command === "report") {
     const template = `${env.costDir}/activity-template.html`;
-    if (!existsSync3(template)) die(`no activity template beside the script: ${template}`);
-    if (!existsSync3(files.bundled)) die(`no pricing table beside the script: ${files.bundled}`);
+    if (!existsSync5(template)) die(`no activity template beside the script: ${template}`);
+    if (!existsSync5(files.bundled)) die(`no pricing table beside the script: ${files.bundled}`);
     return report(io, options2, env);
   }
   if (command === "refresh-pricing") {
-    if (!existsSync3(files.bundled)) die(`no pricing table beside the script: ${files.bundled}`);
+    if (!existsSync5(files.bundled)) die(`no pricing table beside the script: ${files.bundled}`);
     if (options2.target !== "") die("refresh-pricing takes no task");
     return refreshPricing(io, files, env.fetcher, env.now());
   }
@@ -3616,14 +3766,19 @@ function testClassExists(io, files, ref) {
   return files.some((f) => namesWord(io, f, cls));
 }
 function namesWord(io, file, word) {
+  const text = textOf(io, file);
+  return text !== null && holdsWord(text, word);
+}
+function textOf(io, file) {
   let bytes;
   try {
     bytes = readFileSync7(`${io.repoRoot}/${file}`);
   } catch {
-    return false;
+    return null;
   }
-  if (bytes.includes(0)) return false;
-  const text = bytes.toString("utf8");
+  return bytes.includes(0) ? null : bytes.toString("utf8");
+}
+function holdsWord(text, word) {
   const isWordChar = (c) => c !== void 0 && /[A-Za-z0-9_]/.test(c);
   for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + 1)) {
     if (!isWordChar(text[i - 1]) && !isWordChar(text[i + word.length])) return true;
@@ -3632,9 +3787,11 @@ function namesWord(io, file, word) {
 }
 var ClassFiles = class {
   io;
-  listing = null;
-  constructor(io) {
+  listing;
+  /** `listing` is the project's files where the caller has listed them already. */
+  constructor(io, listing = null) {
     this.io = io;
+    this.listing = listing;
   }
   /** Listed once, at the first class looked for. Outside a git repository: exit 3. */
   files() {
@@ -3656,6 +3813,17 @@ var ClassFiles = class {
     const named = this.files().find((f) => isNamed(f, cls) || isNamed(f, simple));
     if (named) return named;
     return this.files().find((f) => namesWord(this.io, f, simple)) ?? "";
+  }
+  /** Every file whose text names a word as a whole word, per word. Each file is read once for all of them. */
+  naming(words) {
+    const holders = new Map(words.map((w) => [w, []]));
+    if (words.length === 0) return holders;
+    for (const file of this.files()) {
+      const text = textOf(this.io, file);
+      if (text === null) continue;
+      for (const [word, files] of holders) if (holdsWord(text, word)) files.push(file);
+    }
+    return holders;
   }
 };
 function withoutExtension(path) {
@@ -5003,14 +5171,22 @@ var PlanReader = class {
       cur.end = n;
     }
   }
-  /** Every `someMethod(` an update: bullet names, once per item. */
+  /**
+   * Every `someMethod(` an update: bullet names, once per item. The bullet's subject is the test it updates: the
+   * method right after `update:`. Any other is named in the outcome, and may be production code.
+   */
   scanMethods(item, text) {
+    const subject = /^[ \t]*-[ \t]*update:[ \t]*`([A-Za-z_][A-Za-z0-9_]*)\(/.exec(text)?.[1];
     for (const [, method] of text.matchAll(/`([A-Za-z_][A-Za-z0-9_]*)\(/g)) {
       if (method === void 0) continue;
       const key = `${item.id}	${method}`;
-      if (this.seenUpdates.has(key)) continue;
+      if (this.seenUpdates.has(key)) {
+        const seen = this.plan.updates.find((u) => u.id === item.id && u.method === method);
+        if (seen && method === subject) seen.subject = true;
+        continue;
+      }
       this.seenUpdates.add(key);
-      this.plan.updates.push({ id: item.id, method });
+      this.plan.updates.push({ id: item.id, method, subject: method === subject });
     }
   }
 };
@@ -5325,7 +5501,6 @@ function openUpdates(plan2) {
 var GROUP_WIDTH = 28;
 var COUNT_WIDTH2 = 3;
 var ID_WIDTH = 6;
-var DEPTH_WIDTH = 3;
 function statusLines(plan2) {
   const groups = /* @__PURE__ */ new Map();
   for (const item of plan2.items) {
@@ -5384,15 +5559,35 @@ function nextLines(plan2, scope, all) {
     }
   }
   for (const item of eligible) {
-    lines.push(`${item.id.padEnd(ID_WIDTH)} depth ${String(rank2(item.id)).padEnd(DEPTH_WIDTH)} ${item.header}`);
+    lines.push(`${item.id.padEnd(ID_WIDTH)} ${item.header}`);
+  }
+  const riding = chained(plan2, eligible, waiting);
+  for (const item of riding) {
+    const on = (waiting.get(item.id) ?? []).join(", ");
+    lines.push(`  (chain) ${item.id.padEnd(ID_WIDTH)} after ${on}  ${item.header}`);
   }
   if (all) {
     for (const item of plan2.items) {
       const on = waiting.get(item.id);
-      if (on && inScope(item, scope)) lines.push(`  (waiting) ${item.id.padEnd(ID_WIDTH)} after ${on.join(", ")}`);
+      if (on && !riding.includes(item)) lines.push(`  (waiting) ${item.id.padEnd(ID_WIDTH)} after ${on.join(", ")}`);
     }
   }
   return lines;
+}
+function chained(plan2, eligible, waiting) {
+  const startable = new Map(eligible.map((i) => [i.id, i.section]));
+  const found = [];
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const item of plan2.items) {
+      const on = waiting.get(item.id);
+      if (!on || startable.has(item.id) || !on.every((d) => startable.get(d) === item.section)) continue;
+      startable.set(item.id, item.section);
+      found.push(item);
+      grew = true;
+    }
+  }
+  return plan2.items.filter((i) => found.includes(i));
 }
 function chainLength(plan2) {
   const memo = /* @__PURE__ */ new Map();
@@ -5496,6 +5691,189 @@ function checkStubs(io, log) {
   return 0;
 }
 
+// plugin/scripts/src/formats/plan-snapshot.ts
+import { createHash as createHash2 } from "node:crypto";
+
+// plugin/scripts/src/formats/plan-log-entries.ts
+function entryPaths(io, paths2) {
+  return paths2.map((f) => {
+    if (!exists(io, f)) die(`no such path: ${f}`);
+    const rel = recordedPath(io, f);
+    if (rel.includes(",")) die(`a path holding a comma cannot be recorded: ${f}`);
+    const placed = repoAt(rel === "." ? io.repoRoot : `${io.repoRoot}/${rel}`);
+    if (placed !== null && isIgnored(placed.top, placed.rel)) die(`git ignores ${f} - its tree cannot be recorded`);
+    return rel;
+  });
+}
+function besideLog(io, log, top) {
+  const rel = below(top, absolutePath(io, dirOf(slashed(log))));
+  return rel === null || rel === "" ? [] : [rel];
+}
+function pathList(list) {
+  return list.split(",").map((p) => p.trim()).filter((p) => p);
+}
+function addEntry(raw2, heading, entry) {
+  if (!sectionRange(raw2.map(clean), heading)) raw2.push("", heading);
+  const [start2, end] = sectionRange(raw2.map(clean), heading);
+  let last = end;
+  while (last > start2 && clean(raw2[last] ?? "") === "") last -= 1;
+  const first = last === start2;
+  raw2.splice(last + 1, first ? end - start2 : 0, ...first ? ["", entry] : [entry]);
+  const next3 = last + (first ? 3 : 2);
+  if (next3 < raw2.length && clean(raw2[next3] ?? "") !== "") raw2.splice(next3, 0, "");
+}
+function byRepo(root, rels) {
+  const repos = /* @__PURE__ */ new Map();
+  const outside = [];
+  for (const path of rels) {
+    const placed = repoAt(path === "." ? root : `${root}/${path}`);
+    if (placed === null) outside.push(path);
+    else repos.set(placed.top, [...repos.get(placed.top) ?? [], { ...placed, path }]);
+  }
+  return { repos, outside };
+}
+function oneRepo(root, rels) {
+  const { repos, outside } = byRepo(root, rels);
+  if (outside.length > 0) return `no git repository holds ${outside.join(", ")}`;
+  const first = [...repos][0];
+  if (repos.size !== 1 || first === void 0) {
+    return `the paths lie in ${repos.size} repositories - hash each one's paths on their own`;
+  }
+  return { top: first[0], placed: first[1] };
+}
+function treeHashUnder(io, log, rels) {
+  const repo = oneRepo(io.repoRoot, rels);
+  if (typeof repo === "string") return repo;
+  const hash = treeHash(repo.top, repo.placed.map((p) => p.rel), besideLog(io, log, repo.top));
+  return hash === null ? `could not hash the tree in ${repo.top}` : { top: repo.top, hash };
+}
+
+// plugin/scripts/src/formats/plan-snapshot.ts
+var SNAPSHOTS = "## Snapshots";
+var ENTRY2 = /^- ([a-z][a-z0-9-]*) · tree ([0-9a-f]+) · paths: (.*)$/;
+function snapshots(io, log) {
+  const lines = readLines(io, log);
+  const range = sectionRange(lines, SNAPSHOTS);
+  if (!range) return [];
+  return lines.slice(range[0], range[1] + 1).flatMap((line2) => {
+    const m = ENTRY2.exec(line2);
+    if (!m) return [];
+    const [, name = "", hash = "", paths2 = ""] = m;
+    return [{ name, hash, paths: pathList(paths2) }];
+  });
+}
+function checkName(name) {
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) die("a snapshot name is lower-case letters, digits and dashes: start, seam");
+}
+function repoOf(io, s) {
+  const repo = oneRepo(io.repoRoot, s.paths);
+  return typeof repo === "string" ? null : repo;
+}
+function owner(io, log) {
+  const dir = dirOf(log);
+  const words = fromRoot(io, dir).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plan";
+  const where = createHash2("sha1").update(canonical(absolutePath(io, dir)).toLowerCase()).digest("hex").slice(0, 8);
+  return `${words}-${where}`;
+}
+function snapshotTake(io, log, name, paths2) {
+  checkName(name);
+  if (paths2.length < 1) die("take needs at least one path");
+  const { repos, outside } = byRepo(io.repoRoot, entryPaths(io, paths2));
+  for (const path of outside) io.err(`${path} is in no git repository - left out of the snapshot`);
+  if (repos.size === 0) die("no path is in a git repository - no snapshot taken", 1);
+  const have = snapshots(io, log);
+  const raw2 = readRawLines(io, log);
+  for (const [top, placed] of repos) {
+    const kept = have.find((s) => s.name === name && repoOf(io, s)?.top === top);
+    if (kept && hasTree(top, kept.hash)) {
+      keepTree(top, owner(io, log), kept.hash);
+      io.out(`kept: ${name} \xB7 tree ${kept.hash.slice(0, 12)} \xB7 paths: ${kept.paths.join(",")}`);
+      continue;
+    }
+    const hash = treeHash(top, placed.map((p) => p.rel), besideLog(io, log, top));
+    if (hash === null) die(`could not hash the tree in ${top}`);
+    if (!keepTree(top, owner(io, log), hash)) die(`could not keep the tree in ${top}`);
+    const given = placed.map((p) => p.path).join(",");
+    const entry = `- ${name} \xB7 tree ${hash} \xB7 paths: ${given}`;
+    const isGone = (l) => {
+      const [, itsName, itsHash] = ENTRY2.exec(clean(l)) ?? [];
+      return kept !== void 0 && itsName === name && itsHash === kept.hash;
+    };
+    const gone = raw2.findIndex(isGone);
+    if (gone >= 0) raw2[gone] = entry;
+    else addEntry(raw2, SNAPSHOTS, entry);
+    io.out(`taken: ${name} \xB7 tree ${hash.slice(0, 12)} \xB7 paths: ${given}`);
+  }
+  writeLines(io, log, raw2);
+  return 0;
+}
+function scopeOf(s, asked) {
+  if (asked.length === 0) return s.paths;
+  return [
+    ...asked.filter((a) => s.paths.some((p) => under(p, a))),
+    ...s.paths.filter((p) => asked.some((a) => a !== p && under(a, p)))
+  ];
+}
+function compared(io, log, s, scope) {
+  const repo = repoOf(io, s);
+  if (repo === null) die(`the repository holding ${s.paths.join(", ")} is gone - nothing to compare`, 1);
+  const paths2 = byRepo(io.repoRoot, scope).repos.get(repo.top)?.map((p) => p.rel) ?? [];
+  if (paths2.length === 0) return null;
+  const now = treeHash(repo.top, repo.placed.map((p) => p.rel), besideLog(io, log, repo.top));
+  if (now === null) die(`could not hash the tree in ${repo.top}`);
+  return { top: repo.top, then: s.hash, now, paths: paths2 };
+}
+function treeGone(s, top) {
+  die(`snapshot ${s.name} (tree ${s.hash.slice(0, 12)}) is gone from ${top} - nothing to compare`, 1);
+}
+function printPatch(io, s, c) {
+  const text = treePatch(c.top, c.then, c.now, c.paths, below(io.repoRoot, c.top) ?? "");
+  if (text === null) treeGone(s, c.top);
+  if (text.trim() === "") return 0;
+  io.out(text.replace(/\n$/, ""));
+  return 1;
+}
+function printChanges(io, s, c) {
+  const changes = treeChanges(c.top, c.then, c.now, c.paths);
+  if (changes === null) treeGone(s, c.top);
+  const prefix = below(io.repoRoot, c.top);
+  const shown = (file) => prefix ? `${prefix}/${file}` : file;
+  for (const { kind, path, from } of changes) {
+    io.out(kind === "renamed" ? `renamed ${shown(from ?? "")} -> ${shown(path)}` : `${kind} ${shown(path)}`);
+  }
+  return changes.length;
+}
+function snapshotChanged(io, log, name, paths2, patch) {
+  checkName(name);
+  const named = snapshots(io, log).filter((s) => s.name === name);
+  if (named.length === 0) die(`no snapshot named ${name} in ${fromRoot(io, log)}`, 1);
+  const asked = paths2.map((f) => recordedPath(io, f));
+  let answered = 0;
+  let printed = 0;
+  for (const s of named) {
+    const scope = scopeOf(s, asked);
+    if (scope.length === 0) continue;
+    const c = compared(io, log, s, scope);
+    if (c === null) continue;
+    answered += 1;
+    printed += patch ? printPatch(io, s, c) : printChanges(io, s, c);
+  }
+  if (answered === 0) die(`snapshot ${name} holds none of: ${asked.join(", ")}`, 1);
+  if (printed === 0) io.out(`nothing changed since ${name}`);
+  return 0;
+}
+function snapshotDrop(io, log) {
+  let dropped = 0;
+  for (const s of snapshots(io, log)) {
+    const repo = repoOf(io, s);
+    if (repo === null) continue;
+    dropTree(repo.top, owner(io, log), s.hash);
+    dropped += 1;
+  }
+  io.out(`dropped: ${dropped} snapshot${dropped === 1 ? "" : "s"}`);
+  return 0;
+}
+
 // plugin/scripts/src/formats/plan-suite.ts
 var SUITE = "## Suite Runs";
 function suiteRun(flags) {
@@ -5510,38 +5888,27 @@ function wholeNumber(flag, value) {
 }
 function suiteRecord(io, log, run2) {
   if (run2.paths.length < 1) die("record needs at least one path to hash");
-  const rels = run2.paths.map((f) => {
-    if (!exists(io, f)) die(`no such path: ${f}`);
-    return repoRelative(io, f, true);
-  });
-  const hash = treeHash(io.repoRoot, rels);
-  if (hash === null) die("could not hash the tree - is this a git repository?");
+  const rels = entryPaths(io, run2.paths);
+  const hashed = treeHashUnder(io, log, rels);
+  if (typeof hashed === "string") die(`could not hash the tree: ${hashed}`);
+  const { hash } = hashed;
   const raw2 = readRawLines(io, log);
-  if (!sectionRange(raw2.map(clean), SUITE)) raw2.push("", SUITE, "");
-  const end = sectionRange(raw2.map(clean), SUITE)[1];
   const figures = `total ${run2.total} \xB7 skipped ${run2.skipped} \xB7 ${run2.verdict}`;
-  raw2.splice(end + 1, 0, `- ${run2.stage} \xB7 tree ${hash} \xB7 ${figures} \xB7 paths: ${rels.join(",")}`);
+  addEntry(raw2, SUITE, `- ${run2.stage} \xB7 tree ${hash} \xB7 ${figures} \xB7 paths: ${rels.join(",")}`);
   writeLines(io, log, raw2);
   io.out(`recorded: ${run2.stage} \xB7 tree ${hash.slice(0, 12)} \xB7 ${figures}`);
   return 0;
 }
-var ENTRY2 = /^- (.*) · tree ([0-9a-f]*) · total ([^ ]*) · skipped ([^ ]*) · ([^ ]*) · paths: (.*)$/;
+var ENTRY3 = /^- (.*) · tree ([0-9a-f]*) · total ([^ ]*) · skipped ([^ ]*) · ([^ ]*) · paths: (.*)$/;
 function parseEntry(line2) {
-  const m = ENTRY2.exec(line2);
+  const m = ENTRY3.exec(line2);
   if (!m) return `'${line2}' is not a Suite Runs entry - suite record writes them`;
   const [, stage = "", hash = "", total = "", skipped = "", verdict = "", paths2 = ""] = m;
   for (const [name, value] of [["total", total], ["skipped", skipped]]) {
     if (!/^[0-9]+$/.test(value)) return `the Suite Runs entry's ${name} '${value}' is not a whole number`;
   }
   if (verdict !== "green" && verdict !== "red") return `the Suite Runs entry's verdict '${verdict}' is neither green nor red`;
-  return {
-    stage,
-    hash,
-    total: Number(total),
-    skipped: Number(skipped),
-    verdict,
-    paths: paths2.split(",").map((p) => p.trim()).filter((p) => p)
-  };
+  return { stage, hash, total: Number(total), skipped: Number(skipped), verdict, paths: pathList(paths2) };
 }
 function entries(io, log) {
   const lines = readLines(io, log);
@@ -5555,21 +5922,39 @@ function suiteProblems(io, log) {
     return typeof run2 === "string" ? [`${fromRoot(io, log)}:${e.line}: ${run2}`] : [];
   });
 }
+function overlap(a, b) {
+  return a.some((p) => b.some((q) => under(p, q) || under(q, p)));
+}
 function suiteCheck(io, log) {
   const all = entries(io, log);
   if (!all) die(`no Suite Runs section in ${fromRoot(io, log)} - nothing recorded to compare`, 1);
-  const last = all.pop();
-  if (last === void 0) die("the Suite Runs section is empty", 1);
-  const run2 = parseEntry(last.text);
-  if (typeof run2 === "string") die(`${fromRoot(io, log)}:${last.line}: ${run2}`, 1);
-  const now = treeHash(io.repoRoot, run2.paths);
-  if (now === null) die("could not hash the tree");
-  if (now === run2.hash) {
-    io.out(`unchanged since ${run2.stage}: total ${run2.total}, skipped ${run2.skipped}, ${run2.verdict}`);
-    return 0;
+  if (all.length === 0) die("the Suite Runs section is empty", 1);
+  let last = [];
+  const unread = [];
+  all.forEach((e, at) => {
+    const run2 = parseEntry(e.text);
+    if (typeof run2 === "string") {
+      unread.push({ at, line: e.line, why: run2 });
+      return;
+    }
+    last = [...last.filter((l) => !overlap(l.run.paths, run2.paths)), { at, run: run2 }];
+  });
+  const covered = last.length === 0 ? -1 : Math.min(...last.map((l) => l.at));
+  const bad = unread.find((u) => u.at > covered);
+  if (bad) die(`${fromRoot(io, log)}:${bad.line}: ${bad.why}`, 1);
+  let moved2 = false;
+  for (const { run: run2 } of last) {
+    const now = treeHashUnder(io, log, run2.paths);
+    if (typeof now === "string") die(`could not hash the tree: ${now}`);
+    const which = last.length === 1 ? "" : ` \xB7 paths: ${run2.paths.join(",")}`;
+    if (now.hash === run2.hash) {
+      io.out(`unchanged since ${run2.stage}: total ${run2.total}, skipped ${run2.skipped}, ${run2.verdict}${which}`);
+    } else {
+      io.out(`moved since ${run2.stage} - run the suite${which}`);
+      moved2 = true;
+    }
   }
-  io.out(`moved since ${run2.stage} - run the suite`);
-  return 1;
+  return moved2 ? 1 : 0;
 }
 
 // plugin/scripts/src/formats/plan-task.ts
@@ -5747,6 +6132,39 @@ function table(rows) {
   ];
 }
 
+// plugin/scripts/src/formats/plan-tests.ts
+var ID_WIDTH2 = 6;
+function testsLines(io, plan2, sections) {
+  const steps = plan2.items.filter((i) => stepPhase(i.id) === "red" && inScope(i, { group: "", sections }));
+  if (steps.length === 0) return ["no red step is in scope"];
+  const done = steps.filter((s) => s.done);
+  const listing = projectFiles(io.repoRoot);
+  const files = listing === null ? null : new ClassFiles(io, listing);
+  const updates = plan2.updates.filter((u) => u.subject && done.some((s) => s.id === u.id));
+  const holders = files?.naming([...new Set(updates.map((u) => u.method))]) ?? /* @__PURE__ */ new Map();
+  const lines = [];
+  for (const step of done) {
+    const id = step.id.padEnd(ID_WIDTH2);
+    const own2 = files === null || step.testClass === "" ? "" : files.find(step.testClass);
+    if (step.testClass === "") lines.push(`${id} (names no test class)`);
+    else if (files === null) lines.push(`${id} ${step.testClass}`);
+    else lines.push(`${id} ${step.testClass}   ${own2 || "(not in the tree)"}`);
+    const listed = /* @__PURE__ */ new Set([own2]);
+    for (const u of updates.filter((x) => x.id === step.id)) {
+      for (const file of holders.get(u.method) ?? []) {
+        if (listed.has(file)) continue;
+        listed.add(file);
+        lines.push(`${id} ${classOf(file)}   ${file}`);
+      }
+    }
+  }
+  for (const step of steps.filter((s) => !s.done)) lines.push(`  (open) ${step.id}`);
+  return lines;
+}
+function classOf(file) {
+  return baseName(file).replace(/\.[^.]+$/, "");
+}
+
 // plugin/scripts/src/formats/plan-tree-checks.ts
 function specProblems(io, planFile, lines) {
   const link = lines.map((l) => /^\*\*Spec:\*\*[ \t]*\[[^\]]*\]\(([^)]*)\)/.exec(l)?.[1]).find((l) => l !== void 0);
@@ -5775,6 +6193,7 @@ var USAGE5 = `Usage:
   <plugin>/scripts/plan/plan.sh status   [--file <plan>]
   <plugin>/scripts/plan/plan.sh next     [--group <g>] [--section <s>]... [--all] [--file <plan>]
   <plugin>/scripts/plan/plan.sh show     <ID>... [--file <plan>]
+  <plugin>/scripts/plan/plan.sh tests    [--section <s>]... [--file <plan>]
   <plugin>/scripts/plan/plan.sh tick     <ID>... [--file <plan>]
   <plugin>/scripts/plan/plan.sh block    <ID> <note> [--file <plan>] [--log <log>]
   <plugin>/scripts/plan/plan.sh validate [--file <plan>] [--log <log>]
@@ -5782,18 +6201,26 @@ var USAGE5 = `Usage:
   <plugin>/scripts/plan/plan.sh stubs    [--file <plan>] [--log <log>]
   <plugin>/scripts/plan/plan.sh suite    record --stage <s> --total <n> --skipped <n> --verdict green|red <path>... [--file <plan>]
   <plugin>/scripts/plan/plan.sh suite    check [--file <plan>] [--log <log>]
+  <plugin>/scripts/plan/plan.sh snapshot take <name> <path>... [--file <plan>]
+  <plugin>/scripts/plan/plan.sh snapshot changed <name> [<path>...] [--patch] [--file <plan>]
+  <plugin>/scripts/plan/plan.sh snapshot drop [--file <plan>]
   <plugin>/scripts/plan/plan.sh task     [<task directory> | <plan>]
   <plugin>/scripts/plan/plan.sh acceptance [<task directory> | <plan>]
 
 Commands:
   status    Done/total per group, and the IDs still open.
-  next      Items whose "after:" dependencies are all ticked, longest remaining chain first.
+  next      Items whose "after:" dependencies are all ticked, longest remaining chain first. A line
+            marked (chain) is an item that waits only on listed items of its own section: one agent
+            may take it together with them, in that order.
             --all also lists the items that are still waiting, and on what.
             --group and --section confine it to part of the plan, matched case-insensitively on any
             part of the heading. A run covering one phase must pass --group, or the phase after it
             becomes eligible the moment this one is finished. --section may be repeated.
   show      One item: its header and everything indented under it. Several IDs print in order,
             separated by a blank line.
+  tests     The test classes of every ticked red step, and the files they live in: ID, class, file.
+            The step's own class, then each other file holding the test method an update: bullet
+            updates. An open red step is listed as (open) and its classes left out. --section narrows it.
   tick      Mark the items done. Several IDs are one batch: all are resolved before any is written,
             so a name nothing defines ticks none of them.
   block     Leave the item open and record the reason as the next RL entry of the plan log's Run Log.
@@ -5813,9 +6240,19 @@ Commands:
   stubs     Every recorded file still carrying the marker, file:line each. Exit 1 while any does.
             tick refuses a green item whose target class's recorded file still carries it.
   suite     record: append a full suite run to the log's Suite Runs section - the stage, the figures,
-            the verdict, and a hash of the tree under the paths given. check: rehash the paths the last
-            entry names; exit 0 and print its figures when the tree is unchanged, exit 1 when it moved.
-            No commit is made: the hash is git write-tree over a throwaway index.
+            the verdict, and a hash of the tree under the paths given. check: rehash the paths of the
+            last entry of each path list, a later one standing for those it overlaps; exit 0 and
+            print the figures when every tree is unchanged, exit 1 when one moved. No commit is made:
+            the hash is git write-tree over a throwaway index. The plan log's directory is never
+            hashed. A path git ignores, or one holding a comma, is refused.
+  snapshot  take: record the tree under the paths in the log's Snapshots section under a name, and keep
+            it with a ref so git never prunes it. A name already taken in the same repository is kept
+            as it is while git holds its tree. changed: every file under the paths that differs from
+            the named snapshot, untracked files included - added, modified, deleted or renamed;
+            --patch prints the difference itself. A rename is one change whichever of its two paths
+            is asked for. Exit 1 when no snapshot answers. drop: remove the refs of every snapshot
+            the log names. Each path's repository is found from the path, so modules may be
+            repositories of their own. Paths are hashed and refused as suite record's are.
   task      Every plan the task holds, its done/total, and whether all of them are finished.
             Takes the task directory, or nothing when only one task is in flight. A plan works
             too, for a caller that has one and not the directory. Exit 0 means nothing is open
@@ -5861,6 +6298,8 @@ var plan = {
         return validate2(io, o);
       case "show":
         return show3(io, o);
+      case "tests":
+        return tests(io, o);
       case "tick":
         return tick2(io, o);
       case "block":
@@ -5871,6 +6310,8 @@ var plan = {
         return stubs(io, o);
       case "suite":
         return suite(io, o);
+      case "snapshot":
+        return snapshot(io, o);
       case "task":
         return task2(io, o.file);
       case "acceptance":
@@ -5888,6 +6329,7 @@ function readOptions(io, command, argv) {
     group: "",
     sections: [],
     all: false,
+    patch: false,
     marker: "",
     stage: "",
     total: "",
@@ -5897,6 +6339,7 @@ function readOptions(io, command, argv) {
   };
   const read = takeFlags(argv, VALUE_FLAGS, (flag, value) => setFlag(io, o, flag, value), (a) => {
     if (a === "--all") o.all = true;
+    else if (a === "--patch") o.patch = true;
     else if (a.endsWith(".md") || a.includes("/")) takePath(o, a);
     else o.args.push(a);
   });
@@ -5935,7 +6378,7 @@ function setFlag(io, o, flag, value) {
   }
 }
 function takePath(o, path) {
-  const sourcePaths = o.command === "stub" || o.command === "suite";
+  const sourcePaths = o.command === "stub" || o.command === "suite" || o.command === "snapshot";
   if (o.command === "block" && o.args.length < 2 || sourcePaths && !isPlanFile(path)) {
     o.args.push(path);
     return;
@@ -5944,7 +6387,7 @@ function takePath(o, path) {
   o.file = slashed(path);
 }
 function isPlanFile(path) {
-  return baseName(path) === "plan.md" && /(^|\/)docs\/[^/]+\//.test(slashed(path));
+  return baseName(slashed(path)) === "plan.md" && /(^|\/)docs\/[^/]+\//.test(slashed(path));
 }
 function resolvePlan(io, o) {
   if (o.file) {
@@ -6003,6 +6446,13 @@ function show3(io, o) {
     o.args,
     (id) => p.byId.get(id) ?? die(`no item ${id} in ${fromRoot(io, planFile)}`, 1)
   );
+  return 0;
+}
+function tests(io, o) {
+  if (o.group !== "") die("tests lists red steps only - narrow it with --section");
+  const planFile = resolvePlan(io, o);
+  const p = readWhole(io, planFile, logOf(o, planFile));
+  for (const line2 of testsLines(io, p, o.sections)) io.out(line2);
   return 0;
 }
 function tick2(io, o) {
@@ -6098,6 +6548,16 @@ function suite(io, o) {
   if (sub === "check") return suiteCheck(io, log);
   const { stage, total, skipped, verdict } = o;
   return suiteRecord(io, log, suiteRun({ stage, total, skipped, verdict, paths: o.args.slice(1) }));
+}
+function snapshot(io, o) {
+  const [sub = "", name = "", ...paths2] = o.args;
+  if (sub !== "take" && sub !== "changed" && sub !== "drop") die("snapshot takes take, changed or drop");
+  const planFile = resolvePlan(io, o);
+  const log = logOf(o, planFile);
+  requireLog(io, log);
+  if (sub === "drop") return snapshotDrop(io, log);
+  if (!name) die(`snapshot ${sub} needs a name`);
+  return sub === "take" ? snapshotTake(io, log, name, paths2) : snapshotChanged(io, log, name, paths2, o.patch);
 }
 
 // plugin/scripts/src/formats/rework-moved.ts
@@ -6210,18 +6670,18 @@ function waveFrom(ready, stubs2) {
   if (wave === "alone") return { wave, spawn: [first], held: [] };
   const spawn = [];
   const held = [];
-  const owner = /* @__PURE__ */ new Map();
+  const owner2 = /* @__PURE__ */ new Map();
   for (const st of ready) {
     if (waveOf(st, stubs2) !== wave) {
       if (wave === "tests") break;
       continue;
     }
-    const shared = paths(st).find((p) => owner.has(p));
+    const shared = paths(st).find((p) => owner2.has(p));
     if (shared !== void 0) {
-      held.push(`  (next wave) ${st.id} shares ${shared} with ${owner.get(shared)}`);
+      held.push(`  (next wave) ${st.id} shares ${shared} with ${owner2.get(shared)}`);
       continue;
     }
-    for (const p of paths(st)) owner.set(p, st.id);
+    for (const p of paths(st)) owner2.set(p, st.id);
     spawn.push(st);
   }
   return { wave, spawn, held };
@@ -6550,7 +7010,7 @@ function costLine(run2, usage, brief, offset, warn) {
 }
 
 // plugin/scripts/src/hooks/agent-run.ts
-import { readdirSync as readdirSync2 } from "node:fs";
+import { readdirSync as readdirSync3 } from "node:fs";
 
 // plugin/scripts/src/hooks/assignment-header.ts
 var FIXED_LINES = 4;
@@ -6706,7 +7166,7 @@ function locateRun(input, env) {
 function frameworkAgent(pluginRoot2, type) {
   let names;
   try {
-    names = readdirSync2(nativePath(`${pluginRoot2}/agents`)).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
+    names = readdirSync3(nativePath(`${pluginRoot2}/agents`)).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
   } catch {
     return null;
   }
@@ -6744,7 +7204,7 @@ function appendCostLine(dir, line2) {
 }
 
 // plugin/scripts/src/hooks/allow-scripts.ts
-import { existsSync as existsSync4, readFileSync as readFileSync9 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync9 } from "node:fs";
 
 // plugin/scripts/src/core/scripts.ts
 var SCRIPTS = ["plan", "design", "rework", "fix", "upgrade", "findings", "cost"];
@@ -6823,14 +7283,14 @@ function scriptCall(command) {
   return { path, name, viaGit };
 }
 function resolved(dir) {
-  return existsSync4(nativePath(dir)) ? canonical(dir) : null;
+  return existsSync6(nativePath(dir)) ? canonical(dir) : null;
 }
 function inside(dir, project) {
   return `${dir}/`.startsWith(`${project}/`);
 }
 
 // plugin/scripts/src/hooks/archive.ts
-import { readdirSync as readdirSync3 } from "node:fs";
+import { readdirSync as readdirSync4 } from "node:fs";
 var MOVE = new RegExp(`(^|[;&|]${SPACE}*)((git${SPACE}+)?mv|move-item|move|mi)${SPACE}`, "i");
 var INTO_ARCHIVE = new RegExp(`docs\\/implemented(\\/|${SPACE}|$)`);
 var INDENT = new RegExp(`^${SPACE}+`);
@@ -6869,7 +7329,7 @@ function planLogs(dir, name) {
   const found = [];
   const list = (rel) => {
     try {
-      return readdirSync3(rel === "" ? dir : `${dir}/${rel}`, { withFileTypes: true }).map((e) => ({ name: e.name, file: e.isFile(), dir: e.isDirectory() }));
+      return readdirSync4(rel === "" ? dir : `${dir}/${rel}`, { withFileTypes: true }).map((e) => ({ name: e.name, file: e.isFile(), dir: e.isDirectory() }));
     } catch {
       return [];
     }
@@ -6901,6 +7361,8 @@ var AGENTS = {
   "rework-move": REWORK_PREFIX
 };
 var PLAN_AGENTS = ["implement-plan-module", "stabilize", "green-unit", "green-integration", "green-system"];
+var FAILING_CLASS_AGENT = "green-system";
+var GREEN_PREFIXES = [STEP_PREFIX.greenUnit, STEP_PREFIX.greenIntegration, STEP_PREFIX.greenSystem];
 var fail = (why) => `Assignment header could not be derived: ${why}`;
 function validateAgentAssignment(input, _env) {
   if (payloadText(input.tool_name) !== "Agent") return null;
@@ -6948,7 +7410,11 @@ function checkAssignment(agent, prompt, a, inRoot) {
   let items = a.items;
   if (!reason2 && items.length === 0) {
     if (agent.startsWith("red-") && a.workflow !== "implement-plan") items = ["none"];
-    else reason2 = fail(`no assigned item IDs match ${agent}.`);
+    else if (a.failingClass) items = ["none"];
+    else if (agent === FAILING_CLASS_AGENT) {
+      const hint = "A failing class is handed over on a `Failing class:` line.";
+      reason2 = fail(`no assigned item IDs match ${agent}. ${hint}`);
+    } else reason2 = fail(`no assigned item IDs match ${agent}.`);
   }
   if (!reason2 && items[0] !== "none" && a.held) {
     const missing = items.find((id) => !a.held.has(id));
@@ -6971,18 +7437,23 @@ function derive(agent, prompt, inRoot) {
   else {
     candidates = steps("rework|upgrade");
     const [first] = candidates;
-    if (first === void 0) return { workflow: "small-change", workFile: "none", items: [], held: null };
+    if (first === void 0) {
+      return { workflow: "small-change", workFile: "none", items: [], held: null, failingClass: false };
+    }
     const task3 = first.split("/").slice(0, 2).join("/");
     workflow = isFileAt(inRoot(`${task3}/upgrade.md`)) ? "upgrade-deps" : "rework";
   }
   const coversCopy = agent.startsWith("red-") && workflow === "rework";
   const prefix = coversCopy ? REWORK_PREFIX : own(AGENTS, agent);
-  const assigned = prefix ? promptItems(prompt, prefix, coversCopy) : [];
+  const failingClass = agent === FAILING_CLASS_AGENT && labelledLine(prompt.split("\n"), "failing class") !== void 0;
+  let assigned = [];
+  if (failingClass) assigned = GREEN_PREFIXES.flatMap((p) => promptItems(prompt, p, true));
+  else if (prefix) assigned = promptItems(prompt, prefix, coversCopy);
   const read = candidates.map((file) => ({ file, items: fileItems(workflow, inRoot(file)) }));
   const chosen = assigned.length > 0 && read.find((r) => r.items && assigned.every((id) => r.items.held.has(id))) || read[0];
-  if (!chosen) return { workflow, workFile: "", items: [], held: null };
+  if (!chosen) return { workflow, workFile: "", items: [], held: null, failingClass };
   const items = prefix ? assigned : chosen.items?.open ?? [];
-  return { workflow, workFile: chosen.file, items, held: chosen.items?.held ?? null };
+  return { workflow, workFile: chosen.file, items, held: chosen.items?.held ?? null, failingClass };
 }
 function promptItems(prompt, prefix, stepsOnly) {
   const lines = prompt.split("\n");
@@ -6996,9 +7467,13 @@ function promptItems(prompt, prefix, stepsOnly) {
   }
   return [...new Set(ids)];
 }
+function labelledLine(lines, label) {
+  const words = label.split(" ").join(`${SPACE}+`);
+  const head = new RegExp(`^[ \\t\\v\\f\\r>]*([-*]${SPACE}+)?(\\*\\*)?${words}(:\\*\\*|\\*\\*:|:)(.*)$`, "i");
+  return lines.map((l) => head.exec(l)?.[4]).find((r) => r !== void 0);
+}
 function stepsLine(lines, prefix) {
-  const head = new RegExp(`^[ \\t\\v\\f\\r>]*([-*]${SPACE}+)?(\\*\\*)?[Ss][Tt][Ee][Pp][Ss](:\\*\\*|\\*\\*:|:)(.*)$`);
-  const rest = lines.map((l) => head.exec(l)?.[4]).find((r) => r !== void 0);
+  const rest = labelledLine(lines, "steps");
   if (rest === void 0) return [];
   const one = new RegExp(`^${prefix}[0-9][0-9]+$`);
   const range = new RegExp(`^${prefix}([0-9][0-9]+)-${prefix}([0-9][0-9]+)$`);
@@ -7083,7 +7558,7 @@ function commitMessageIds(command, readFile) {
 }
 
 // plugin/scripts/src/hooks/session-map.ts
-import { readdirSync as readdirSync4, statSync as statSync3, unlinkSync as unlinkSync3 } from "node:fs";
+import { readdirSync as readdirSync5, statSync as statSync3, unlinkSync as unlinkSync3 } from "node:fs";
 var SCRIPT_CALL = new RegExp(
   `(^|[;&|])${SPACE}*(([A-Za-z_][A-Za-z0-9_]*=[^ \\t\\n\\v\\f\\r]*|bash|sh)${SPACE}+)*["']?("[^"]*/|'[^']*/|[^ \\t\\n\\v\\f\\r"']*/)?(${SCRIPTS.join("|")})\\.sh["']?(${SPACE}|$)`
 );
@@ -7111,7 +7586,7 @@ function mappedTask(command) {
 }
 function prune(dir, now) {
   try {
-    for (const name of readdirSync4(dir)) {
+    for (const name of readdirSync5(dir)) {
       const path = `${dir}/${name}`;
       const s = statSync3(path);
       if (s.isFile() && Math.floor((now.getTime() - s.mtimeMs) / 864e5) > KEEP_DAYS) unlinkSync3(path);

@@ -2,7 +2,7 @@
 // directory; core/files.ts does that for a command.
 
 import { execFileSync } from 'node:child_process';
-import { realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +50,16 @@ export function canonical(path: string): string {
   return process.platform === 'win32' ? real.toLowerCase() : real;
 }
 
+/** Whether a relative path is a relative directory or lies below it, by spelling alone; "." holds everything. */
+export function under(dir: string, path: string): boolean {
+  return dir === '.' || path === dir || path.startsWith(`${dir}/`);
+}
+
+/** A path with every link resolved, with forward slashes; as given where it does not exist. */
+export function realPath(path: string): string {
+  try { return slashed(realpathSync.native(nativePath(path))); } catch { return path; }
+}
+
 /**
  * The part of an absolute path below an absolute directory, in the path's own spelling: '' for the directory
  * itself, null outside it or when either is relative. The two are compared in their canonical forms.
@@ -63,6 +73,29 @@ export function below(dir: string, path: string): string | null {
     if (canonical(p) === target) return path.slice(p.length).replace(/^\//, '');
     if (slashed(dirname(p)) === p) return null;
   }
+}
+
+/**
+ * A path below a directory, each part spelled as the directory lists it. Where the disk ignores case or the form
+ * of an accented letter, "SRC" and "src" open the same folder and must compare equal. A part that does not exist
+ * stays as given, with everything after it.
+ */
+export function asOnDisk(dir: string, rel: string): string {
+  const same = (a: string, b: string): boolean => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase();
+  const parts = rel.split('/');
+  let at = nativePath(dir);
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i] ?? '';
+    if (part === '.' || part === '') continue;
+    if (!existsSync(`${at}/${part}`)) break;
+    let listed: string[];
+    try { listed = readdirSync(at); } catch { break; }
+    const found = listed.includes(part) ? part : listed.find((name) => same(name, part)) ?? part;
+    // macOS may list a name decomposed; git records it composed.
+    parts[i] = process.platform === 'darwin' ? found.normalize('NFC') : found;
+    at = `${at}/${found}`;
+  }
+  return parts.join('/');
 }
 
 /** The directory part of a path written with forward slashes. "a/b/c.md" → "a/b"; "c.md" → ".". */

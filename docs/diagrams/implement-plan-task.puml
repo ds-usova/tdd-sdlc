@@ -20,19 +20,22 @@ start
 and approved,
 findings actioned;<<gate>>
 :Gate: every module green,
-baseline counts kept;<<gate>>
+baseline counts and
+start snapshot kept;<<gate>>
 if (shared/plan.md?) then (yes)
   :Seam pipeline, alone:
   artifact, wiring, call sites;
-  :Gate: seam modules
-  compile and are green;<<gate>>
+  :Gate: stabilization exit,
+  once per seam module;<<gate>>
+  :take seam snapshot
+  of every module;
 endif
 fork
   :pipeline for plan 1;
   note right
-    at most as many at once
-    as your conventions allow;
-    two, where they say nothing
+    pipelines run in parallel;
+    your repository conventions
+    set the limit, two by default
   end note
 fork again
   :pipeline for plan 2;
@@ -41,6 +44,8 @@ fork again
 end fork
 :Gate: no open item
 in any plan;<<gate>>
+:Gate: the suite of a module
+only the seam touched;<<gate>>
 :review/acceptance.md,
 review/findings.md,
 review/cost.md,

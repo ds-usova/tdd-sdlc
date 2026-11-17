@@ -92,7 +92,7 @@ A gate may prove that:
 
 - the suite is green;
 - the new tests fail;
-- the test count is unchanged;
+- no test was lost;
 - no plan item remains open.
 
 The agent accountable for the stage runs its gate. A sub-agent's report never passes it. A failed gate never
@@ -308,8 +308,7 @@ File format numbers and their changes live in
   - **Rule:** shared stabilization stays serial. Isolated module stabilization may run in waves.
   - **Why:** a shared plan owns a cross-module seam and its compilation fallout. A module plan can expose
     smaller, disjoint write sets.
-  - **Check:** compile after each module wave. Run the architecture test and pre-existing suite after all
-    stabilization work.
+  - **Check:** compile after each module wave. Run the stabilization exit after all stabilization work.
   - **Fallback:** uncertain or overlapping fallout returns to one sequential owner.
 
 - **Whole-wave launch**
@@ -321,6 +320,7 @@ File format numbers and their changes live in
   - **Rule:** the framework owns compatibility boundaries. Project conventions group compatible items.
   - **Framework boundaries:** agent type, stage, dependency readiness and disjoint ownership.
   - **Project choices:** feature, component, source grouping or one compatible set.
+  - **Chains:** a step may share a bundle with the step it waits on. A wave per link cost a verification run each.
   - **Measurement:** plan-brief limits bound known input. Peak context shows later growth from code and tools.
 
 - **Task-owned readiness and archival**
@@ -342,6 +342,13 @@ File format numbers and their changes live in
   - **Rule:** every unfinished stub uses one marker. Its intent comment names the work, not a plan-step ID.
   - **Why:** `plan.sh stubs`, `plan.sh tick` and the archive hook all find unfinished work by that marker.
   - **Prevents:** an uncalled method remaining stubbed while the suite passes.
+
+- **"Class" is used in every stack**
+  - **Rule:** the prompts say "class" and "test class" even where the stack has none. `step-formats.md` says
+    what each means there.
+  - **Why:** the prompts need one word for the code a step works on. Renaming it would change every file and
+    the plan format.
+  - **Prevents:** an agent in a Go or functions-only project reading "class" and deciding a rule is not for it.
 
 - **Recoverable script refusal**
   - **Rule:** a refused or absent plugin script never stops a run.
@@ -390,6 +397,23 @@ File format numbers and their changes live in
     whole suite.
   - **Trade-off:** a break outside the named classes surfaces at the close. Per-step commits make it a bisect.
   - **Escape:** a step whose reach cannot be named carries `checkpoint:`, and the suite runs after it.
+
+- **A plan runs its whole suite twice: baseline and whole-plan guardrail**
+  - **Rule:** a stage's exit runs at most the tests its own change can reach.
+  - **Why:** a run spends most of the time on whole-suite runs between stages. Each repeated the baseline
+    for every test the stage could not reach.
+  - **Trade-off:** a break outside the tests a stage names surfaces at the whole-plan guardrail, after later
+    stages have run.
+  - **Fallback:** with no snapshot the plan's own file lists pick the tests.
+  - **Escape:** when the whole-plan guardrail is red, the suite runs a third time, after the failing classes
+    are fixed. Red again blocks the plan.
+  - **Seam:** the shared plan runs no suite. A module only it touched is run once, when the task finishes.
+
+- **A blocked step ends the pipeline before the refactor**
+  - **Rule:** steps that do not depend on it finish. The refactor and the whole-plan guardrail wait for the
+    person's decision.
+  - **Why:** a plan with a blocked step cannot close. Its refactor would run twice, and its full run is red.
+  - **Trade-off:** the finished part stays unrefactored until the blocker is settled.
 
 - **A rework step runs on the model its kind needs**
   - **Rule:** `rework-module` spawns an agent per step, on the tier its kind has in that agent's table. The

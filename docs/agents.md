@@ -1,10 +1,13 @@
 # Who spawns whom
 
 <p align="center">
-<img src="diagrams/agents.svg" alt="Three ranks: skills spawn review and orchestrating agents; the close of a fix or rework spawns the refactor pass; a fix, rework or upgrade spawns a red agent for a reproduction; implement-plan-module and rework-module spawn the step agents; step agents spawn nothing" width="1000">
+<img src="diagrams/agents.svg" alt="A tree, left to right: the session, then each skill, then every agent it spawns with when and how many; under implement-plan-module and rework-module, the step agents they spawn; an agent spawned from several places appears once in each branch" width="800">
 </p>
 
-Four kinds of agent, one rank per row.
+Read the diagram left to right: a skill, then what it spawns, then what that spawns. A node's plain line says
+when or how many. An agent spawned from several places appears in each branch.
+
+Four kinds of agent, one per row.
 
 | Kind          | Agents                                                                                     | Spawned by                                   | Spawns                         |
 |---------------|--------------------------------------------------------------------------------------------|----------------------------------------------|--------------------------------|

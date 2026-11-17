@@ -8,6 +8,16 @@ Read this when writing or reviewing a step. The stage order, the ID scheme, the 
 the guardrails are the skill's; only the shape of an item is here.
 [`example-plan.md`](example-plan.md) is a complete worked plan in these formats.
 
+## A Class
+
+**A class is the named unit of code a step works on.** Where the stack has no classes, it is the module, file or
+function the step names.
+
+**A test class is the named group of tests one command runs alone**: a test class, a test file, a suite, or a
+test function with its cases. A test method is one test in it.
+
+Name each by a name the tree holds: a file's name without its extension, or a word in a file's text.
+
 ## The Four Test Types — reference, **not** a section of the plan
 
 Every test step belongs to one of four types. **What separates them is what is real and what is faked**, and
