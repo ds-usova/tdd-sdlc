@@ -245,11 +245,21 @@ fixed order — use only the groups the task actually needs:
 Within each group, its sections appear as `#### <Section>` headings, in the fixed order listed below for that group
 — use only the sections that apply.
 
-**Under a group, items and nothing else.** The one prose a group admits is a coverage note — one paragraph saying
-which spec scenario an existing test already holds, so a reader does not go looking for its step
-(`AC05 is held by the existing regression tests in SettingsPage.test.tsx`), or which measurable scenario the
-conventions leave unmeasured (`AC05 is a measurement; the conventions say performance is not measured`). A
-paragraph saying what a branch does, which case is folded into which, or why, is behaviour. Where the task inputs
+**Under a group, items and nothing else.** The one prose a group admits is a coverage note. It is one paragraph,
+and it says one of three things:
+
+- which spec scenario an existing test already holds:
+  `AC05 is held by the existing regression tests in SettingsPage.test.tsx`;
+- which scenario a Stabilization item's generated or contract artifact already guarantees:
+  `AC05 is held by ST03, which regenerates the client from the contract alone`. That item states the check and
+  names the `AC<nn>`;
+- which measurable scenario the conventions leave unmeasured:
+  `AC05 is a measurement; the conventions say performance is not measured`.
+
+Start the sentence with the bare IDs, as `AC01, AC02 and AC03`, and write `held by` or `a measurement` in it. The
+note sits in the plan whose test or item holds the scenario. No other plan repeats it.
+
+A paragraph saying what a branch does, which case is folded into which, or why, is behaviour. Where the task inputs
 lack it, it goes back there as a `DN` or a **Findings** row. Where an artifact has it, the step's scenarios
 already carry it. An item says **what** is created or changed and names its concrete implementation target. The
 reasoning behind it is the design log's **Decision Bases**, cited by clause where a step needs it, never
@@ -427,9 +437,10 @@ equivalent).
 
 ## 5. Invoke the Review Subagent
 
-Once every section in **4. Plan Structure** is written, run `plan.sh validate` and fix what it reports until it
-exits 0. Never spawn the review on a plan it rejects. Where the script is refused or absent, write the log's
-**Caveats** entry as [`scripts/README.md`](../../scripts/README.md) says, and tell the reviewer so in its prompt.
+Once every section in **4. Plan Structure** is written, in every plan of the task, run `plan.sh validate` on each
+and fix what it reports until it exits 0. Never spawn the review on a plan it rejects. Where the script is refused
+or absent, write the log's **Caveats** entry as [`scripts/README.md`](../../scripts/README.md) says, and tell the
+reviewer so in its prompt.
 
 Then spawn the **`review-plan` agent** against the plan file, on the model the module conventions name for
 deciding work; where they name none, the default model.

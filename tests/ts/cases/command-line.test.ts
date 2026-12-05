@@ -852,7 +852,7 @@ TOTAL                          0/23`],
 | AC03 | open    | RI02 open · RS01 open |
 | AC04 | open    | RI01 open |
 | AC05 | open    | RI01 open |
-| AC06 | missing | no step names it and no coverage note holds it |
+| AC06 | held    | AC06 is a measurement; the conventions say performance is not measured. |
 
 not every scenario is covered or held - see above`],
   ],

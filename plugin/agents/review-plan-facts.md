@@ -89,13 +89,13 @@ Work through the checklist in this exact order.
 Read the actual production code and schema the plan describes changing — not just the plan's prose — before judging
 this section.
 
-- **Every acceptance scenario in the spec is covered by at least one step.** The spec numbers them `AC01`,
-  `AC02`; each Red Phase step names the ones it covers. Flag an `AC<nn>` no step names. Flag a step naming an
-  `AC<nn>` the spec does not carry.
 - **A scenario whose `Then:` is a measurement** — a latency, a throughput, a memory figure — is covered by a
   **Performance** step, or by a coverage note saying the conventions do not measure it; read the conventions and
   confirm they say so. A measurement in a red step, or a behaviour in a Performance step, is at the wrong type. A
   `threshold:` that differs from the scenario's figure, unit or load is a dropped value like any other.
+- **A coverage note holds what it says it holds.** Open the test or the Stabilization item each note names. Flag
+  a note whose test does not exist or does not assert the scenario's `Then:`, and one whose item does not state
+  the check and name the `AC<nn>`. Resolution `decision`.
 - **A scenario carries every concrete value its spec entry states.** Naming the `AC<nn>` is not covering it.
   Compare each scenario's `then:` with the `AC<nn>` or `DN<nn>` in the spec, or the `DF<nn>` in the design log,
   it implements, and flag a name, a state, a value, a limit or an attribute the entry states and the scenario
@@ -109,7 +109,9 @@ this section.
 - **Flag a scenario whose `then:` asserts nothing the plan does not already guarantee.** A `then:` that a
   contract artifact the plan's own Stabilization group creates already states — a migration's `NOT NULL`, a
   dropped table's absence, a schema's constraint, a generated type's shape — tests the artifact, not the class.
-  So does a `then:` restating a stub's default. Resolution `mechanical`: drop the scenario.
+  So does a `then:` restating a stub's default. Resolution `mechanical`: drop the scenario. Where it was the only
+  scenario of its `AC<nn>`, the finding also says: remove that `AC<nn>` from the step's `scenarios:`, and add a
+  coverage note holding it by the Stabilization item, as `plan-task` writes one.
 - **Cover the `when:` and ask whether the `then:` already holds.** Where the asserted value is what the target
   holds once the `given:` alone is arranged, the scenario passes against a target that does nothing. Resolution
   `mechanical`: drop the scenario, or move the assertion to a `given:` that makes the value distinguishable.

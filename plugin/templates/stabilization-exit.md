@@ -96,4 +96,5 @@ A module that only regenerates from the artifact runs steps 1, 2 and 4.
 Start the modules' commands together in one call, run as [`sub-agents.md`](sub-agents.md) says for a suite. Give
 each module its own output file. Read each module's own exit status.
 
-Record the tests the plan disabled, per module, in the Run Log. Report them too.
+Record the tests the plan disabled, per module, in the Run Log, `none` for a module where it disabled none. Report
+them too.

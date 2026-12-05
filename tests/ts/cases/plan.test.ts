@@ -663,6 +663,8 @@ test('acceptance: the open steps are named', () => {
 });
 
 test('acceptance: a scenario no step names is missing', () => {
+  // The fixture holds AC06 by a measurement note; the tests below take it away and write their own.
+  edit(PLAN, (text) => text.replace('AC06 is a measurement; the conventions say performance is not measured.\n\n', ''));
   assert.match(out('acceptance'), /^\| AC06 +\| missing +\| no step names it/m);
 });
 

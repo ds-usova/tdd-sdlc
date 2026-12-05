@@ -3,9 +3,9 @@
 `good/` is a complete repository for `plan.sh`: the worked example plan and log at `docs/1-add-widget/`, the spec
 beside them, and the two source files the plan refers to. `src/WidgetUtilsTest.java` holds the method RU03's
 update bullet names; `src/CreateWidgetUseCase.java` carries a `stub-intent:` marker. `spec.md` numbers `AC01`
-to `AC06`; the plan's red steps name the first five, so `AC06` is the scenario `acceptance` reports as missing
-until the test adds a coverage note. `tests/ts/cases/plan.test.ts` copies it, makes it a git repository and runs
-every command inside it.
+to `AC06`; the plan's red steps name the first five, and a coverage note under Post-Implementation Steps holds
+`AC06` as a measurement. The `acceptance` tests remove that note to see `AC06` missing.
+`tests/ts/cases/plan.test.ts` copies it, makes it a git repository and runs every command inside it.
 
 Each `bad/<what-is-wrong>/` holds only the files that differ from `good/`, at the same relative path. The test
 overlays one over a fresh copy of `good/` and points `plan.sh` at it with `--file`. `bad/` means "an overlay",
@@ -25,7 +25,7 @@ not "must fail": `pm-good` is a valid variant the test expects to pass.
 | `update-names-missing-method` | RU03's `update:` bullet names `whenNothing_thenNothing()`            | validate greps the tree and refuses    |
 | `missing-log`                 | `plan.md` with no `plan-log.md` beside it (used alone, not overlaid) | validate reports the missing log       |
 | `unclosed-fence`              | a code fence opened at the end and never closed                      | status refuses the plan                |
-| `pm-good`                     | a `Performance` section with `PM01` and a `PM02 … rerun` first under Post-Implementation | validate passes; show carries `threshold:` |
+| `pm-good`                     | a `Performance` section with `PM01` and a `PM02 … rerun` first under Post-Implementation, a note holding `AC06` by the rerun test | validate passes; show carries `threshold:` |
 | `pm-rerun-with-threshold`     | the rerun item also carries a `threshold:` line                      | validate reports it                    |
 | `pm-bare`                     | `PM01` with neither `covers:` nor `scenarios:`                      | validate reports both                  |
 | `pm-two-sections`             | a second `Performance` section under Red Phase, holding an `RS` item | validate reports the section and the item; the correct section passes |

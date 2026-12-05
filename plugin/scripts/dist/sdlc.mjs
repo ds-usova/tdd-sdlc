@@ -933,8 +933,11 @@ function workDirFrom(io, target, what, ownerOf) {
   if (!isFile(io, target)) die(`no such ${what}: ${target}`);
   return ownerOf(target);
 }
+function filesOfWork(io, dir, names) {
+  return findFiles(io, dir, names, 2);
+}
 function workFiles(io, dir, names) {
-  const files = findFiles(io, dir, names, 2);
+  const files = filesOfWork(io, dir, names);
   if (files.length === 0) die(`${fromRoot(io, dir)} holds no ${names.join(" or ")}`, 1);
   return files;
 }
@@ -6006,42 +6009,12 @@ function task2(io, target) {
   return 1;
 }
 
-// plugin/scripts/src/formats/plan-acceptance.ts
-function acceptance(io, target) {
-  const t = resolveTask2(io, target);
-  const spec4 = `${t.dir}/spec.md`;
-  if (!isFile(io, spec4)) die(`no spec.md in ${fromRoot(io, t.dir)} - nothing to check the plans against`, 1);
-  const scenarios = parseDesign({ name: spec4, lines: readLines(io, spec4) }, [], null).scenarios.filter((s) => s.heading === "## Acceptance Scenarios").map((s) => s.id);
-  if (scenarios.length === 0) die(`${fromRoot(io, spec4)} numbers no AC scenario under '## Acceptance Scenarios'`, 1);
-  const evidence = /* @__PURE__ */ new Map();
-  const add2 = (ac, e) => evidence.set(ac, [...evidence.get(ac) ?? [], e]);
-  const unknown = [];
-  const files = new ClassFiles(io);
-  for (const p of t.plans) {
-    const rel = p.slice(t.dir.length + 1);
-    for (const step of scenarioSteps(io, p)) {
-      const file = step.done && step.cls ? files.find(step.cls) : "";
-      for (const ac of step.scenarios) {
-        if (scenarios.includes(ac)) add2(ac, { kind: "step", plan: rel, id: step.id, done: step.done, cls: step.cls, file });
-        else unknown.push(`${rel} ${step.id} names ${ac}, which the spec does not carry`);
-      }
-    }
-    for (const note of coverageNotes(readLines(io, p))) {
-      if (scenarios.includes(note.id)) add2(note.id, { kind: "note", text: note.text });
-    }
-  }
-  const rows = scenarios.map((ac) => verdictRow(ac, evidence.get(ac) ?? []));
-  io.out(`${fromRoot(io, t.dir)} \xB7 spec.md: ${scenarios.length} scenarios`);
-  io.out("");
-  for (const line2 of table(rows)) io.out(line2);
-  if (unknown.length) {
-    io.out("");
-    for (const u of unknown) io.out(u);
-  }
-  io.out("");
-  const ok = unknown.length === 0 && rows.every((r) => r.verdict === "covered" || r.verdict === "held");
-  io.out(ok ? "every scenario is covered or held" : "not every scenario is covered or held - see above");
-  return ok ? 0 : 1;
+// plugin/scripts/src/formats/plan-scenarios.ts
+function specScenarios(io, spec4) {
+  return parseDesign({ name: spec4, lines: readLines(io, spec4) }, [], null).scenarios.filter((s) => s.heading.trimEnd() === "## Acceptance Scenarios").map((s) => s.id);
+}
+function notInSpec(who, ac) {
+  return `${who} names ${ac}, which the spec does not carry`;
 }
 var SCENARIO_STEP = new RegExp(`^(${[
   STEP_PREFIX.redUnit,
@@ -6051,6 +6024,14 @@ var SCENARIO_STEP = new RegExp(`^(${[
 ].join("|")})`);
 function scenarioSteps(io, planFile) {
   return itemsOf(io, planFile).filter((item) => SCENARIO_STEP.test(item.id) && item.scenarios.length > 0).map((item) => ({ id: item.id, done: item.done, cls: item.testClass, scenarios: item.scenarios }));
+}
+function namedInTask(io, taskDir, planFile) {
+  const named = /* @__PURE__ */ new Set();
+  for (const p of [...filesOfWork(io, taskDir, ["plan.md"]), planFile]) {
+    for (const step of scenarioSteps(io, p)) for (const ac of step.scenarios) named.add(ac);
+    for (const note of coverageNotes(readLines(io, p))) named.add(note.id);
+  }
+  return named;
 }
 function coverageNotes(lines) {
   const notes = [];
@@ -6072,7 +6053,7 @@ function coverageNotes(lines) {
   return notes;
 }
 var SENTENCE_STARTING_WITH_SCENARIO = /(^|[.!?]\s+)AC[0-9]+/;
-var SCENARIO_SUBJECT = /^AC[0-9]+(, AC[0-9]+)*( and AC[0-9]+)?/;
+var SCENARIO_SUBJECT = /^AC[0-9]+(, AC[0-9]+)*(,? and AC[0-9]+)?/;
 var NEXT_SENTENCE_STARTING_WITH_SCENARIO = /[.!?]\s+AC[0-9]+/;
 var CLAUSE_END = /[.!?]\s+([A-Z][a-z]|AC[0-9]+|DN[0-9]+)/;
 var HELD_OR_MEASURED = /(held by|a measurement)/;
@@ -6095,6 +6076,45 @@ function heldIn(paragraph) {
     search = tail;
   }
   return out;
+}
+
+// plugin/scripts/src/formats/plan-acceptance.ts
+function acceptance(io, target) {
+  const t = resolveTask2(io, target);
+  const spec4 = `${t.dir}/spec.md`;
+  if (!isFile(io, spec4)) die(`no spec.md in ${fromRoot(io, t.dir)} - nothing to check the plans against`, 1);
+  const scenarios = specScenarios(io, spec4);
+  if (scenarios.length === 0) die(`${fromRoot(io, spec4)} numbers no AC scenario under '## Acceptance Scenarios'`, 1);
+  const evidence = /* @__PURE__ */ new Map();
+  const add2 = (ac, e) => evidence.set(ac, [...evidence.get(ac) ?? [], e]);
+  const unknown = [];
+  const files = new ClassFiles(io);
+  for (const p of t.plans) {
+    const rel = p.slice(t.dir.length + 1);
+    for (const step of scenarioSteps(io, p)) {
+      const file = step.done && step.cls ? files.find(step.cls) : "";
+      for (const ac of step.scenarios) {
+        if (scenarios.includes(ac)) add2(ac, { kind: "step", plan: rel, id: step.id, done: step.done, cls: step.cls, file });
+        else unknown.push(notInSpec(`${rel} ${step.id}`, ac));
+      }
+    }
+    for (const note of coverageNotes(readLines(io, p))) {
+      if (scenarios.includes(note.id)) add2(note.id, { kind: "note", text: note.text });
+      else unknown.push(notInSpec(`${rel} coverage note`, note.id));
+    }
+  }
+  const rows = scenarios.map((ac) => verdictRow(ac, evidence.get(ac) ?? []));
+  io.out(`${fromRoot(io, t.dir)} \xB7 spec.md: ${scenarios.length} scenarios`);
+  io.out("");
+  for (const line2 of table(rows)) io.out(line2);
+  if (unknown.length) {
+    io.out("");
+    for (const u of unknown) io.out(u);
+  }
+  io.out("");
+  const ok = unknown.length === 0 && rows.every((r) => r.verdict === "covered" || r.verdict === "held");
+  io.out(ok ? "every scenario is covered or held" : "not every scenario is covered or held - see above");
+  return ok ? 0 : 1;
 }
 function verdictRow(ac, evidence) {
   if (evidence.length === 0) return { ac, verdict: "missing", detail: "no step names it and no coverage note holds it" };
@@ -6166,18 +6186,40 @@ function classOf(file) {
 }
 
 // plugin/scripts/src/formats/plan-tree-checks.ts
-function specProblems(io, planFile, lines) {
+function specLink(lines) {
   const link = lines.map((l) => /^\*\*Spec:\*\*[ \t]*\[[^\]]*\]\(([^)]*)\)/.exec(l)?.[1]).find((l) => l !== void 0);
-  if (link === void 0 || link === "") return [];
+  return link === void 0 || link === "" ? null : link;
+}
+function taskSpecOf(linked) {
+  return baseName(linked) === "spec.md" ? linked : `${dirOf(linked)}/spec.md`;
+}
+function specProblems(io, planFile, lines) {
+  const link = specLink(lines);
+  if (link === null) return [];
   const spec4 = `${dirOf(planFile)}/${link}`;
   if (!isFile(io, spec4)) return [`**Spec:** links ${link}, which does not exist beside the plan`];
-  const specFile = baseName(spec4) === "spec.md" ? spec4 : `${dirOf(spec4)}/spec.md`;
+  const specFile = taskSpecOf(spec4);
   const open = isFile(io, specFile) ? openDecisions({ name: specFile, lines: readLines(io, specFile) }) : null;
   if (open !== null && open.length === 0) return [];
   return [
     "the spec is not settled - plan only a task whose decisions all have a basis:",
     ...(open ?? []).map((e) => `  ${e.id}	${e.question}`)
   ];
+}
+function scenarioProblems(io, planFile, lines) {
+  const link = specLink(lines);
+  if (link === null) return [];
+  const spec4 = taskSpecOf(`${dirOf(planFile)}/${link}`);
+  if (!isFile(io, spec4)) return [];
+  const scenarios = specScenarios(io, spec4);
+  if (scenarios.length === 0) return [];
+  const unknown = [
+    ...scenarioSteps(io, planFile).flatMap((step) => step.scenarios.filter((ac) => !scenarios.includes(ac)).map((ac) => notInSpec(step.id, ac))),
+    ...coverageNotes(lines).filter((n) => !scenarios.includes(n.id)).map((n) => notInSpec("a coverage note", n.id))
+  ];
+  const named = namedInTask(io, dirOf(spec4), planFile);
+  const missing = scenarios.filter((ac) => !named.has(ac)).map((ac) => `${ac} is named by no step and held by no coverage note in the task's plans`);
+  return [...unknown, ...missing];
 }
 function updateProblems(io, p) {
   const updates = openUpdates(p);
@@ -6225,14 +6267,15 @@ Commands:
             so a name nothing defines ticks none of them.
   block     Leave the item open and record the reason as the next RL entry of the plan log's Run Log.
   validate  A missing or older **Format:** line, a missing Affected Modules or Spec line, a spec
-            that is missing or not settled, sections, groups and step sections missing, unknown or out
-            of order, an item under another type's section, a red step with no green pair or the
-            reverse, a green after: naming a non-green item, duplicate IDs, items with no ID,
-            dependencies on IDs nothing defines, cycles, placeholder given/when/then values, a red step
-            whose covers: is missing or not backticked, a mocks: that is prose, update: bullets naming
-            a test method that is nowhere in the tree, a finding or a blockers section left in the plan,
-            a missing plan log, findings in it missing a Resolution: or an unapplied mechanical
-            Action:, and a Suite Runs entry with a bad shape, count or verdict.
+            that is missing or not settled, a spec scenario no step and no coverage note of the task's
+            plans names, a step or a note naming a scenario the spec lacks, sections, groups and step
+            sections missing, unknown or out of order, an item under another type's section, a red step
+            with no green pair or the reverse, a green after: naming a non-green item, duplicate IDs,
+            items with no ID, dependencies on IDs nothing defines, cycles, placeholder given/when/then
+            values, a red step whose covers: is missing or not backticked, a mocks: that is prose,
+            update: bullets naming a test method that is nowhere in the tree, a finding or a blockers
+            section left in the plan, a missing plan log, findings in it missing a Resolution: or an
+            unapplied mechanical Action:, and a Suite Runs entry with a bad shape, count or verdict.
   stub      Record the files stabilization stubbed, as the log's Stubs section. The first call writes
             the section with the marker an intent comment starts with (--marker, default
             "stub-intent:"); later calls append. No path records an empty section. Paths are
@@ -6523,6 +6566,7 @@ function validate2(io, o) {
   const format = formatLineProblem(fromRoot(io, planFile), lines);
   report2(format ? [format] : []);
   report2(specProblems(io, planFile, lines));
+  report2(scenarioProblems(io, planFile, lines));
   report2(updateProblems(io, p));
   if (problems > 0) return 1;
   io.out(`${fromRoot(io, planFile)}: ${p.items.length} items, ${p.entries.length} run-log entries, no problems`);

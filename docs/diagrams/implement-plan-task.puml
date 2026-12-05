@@ -27,6 +27,8 @@ if (shared/plan.md?) then (yes)
   artifact, wiring, call sites;
   :Gate: stabilization exit,
   once per seam module;<<gate>>
+  :Gate: seam work is
+  logged and committed;<<gate>>
   :take seam snapshot
   of every module;
 endif

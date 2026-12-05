@@ -29,7 +29,7 @@ import { suiteCheck, suiteProblems, suiteRecord, suiteRun } from './plan-suite.t
 import { acceptance } from './plan-acceptance.ts';
 import { task } from './plan-task.ts';
 import { testsLines } from './plan-tests.ts';
-import { specProblems, updateProblems } from './plan-tree-checks.ts';
+import { scenarioProblems, specProblems, updateProblems } from './plan-tree-checks.ts';
 
 const USAGE = `Usage:
   <plugin>/scripts/plan/plan.sh status   [--file <plan>]
@@ -67,14 +67,15 @@ Commands:
             so a name nothing defines ticks none of them.
   block     Leave the item open and record the reason as the next RL entry of the plan log's Run Log.
   validate  A missing or older **Format:** line, a missing Affected Modules or Spec line, a spec
-            that is missing or not settled, sections, groups and step sections missing, unknown or out
-            of order, an item under another type's section, a red step with no green pair or the
-            reverse, a green after: naming a non-green item, duplicate IDs, items with no ID,
-            dependencies on IDs nothing defines, cycles, placeholder given/when/then values, a red step
-            whose covers: is missing or not backticked, a mocks: that is prose, update: bullets naming
-            a test method that is nowhere in the tree, a finding or a blockers section left in the plan,
-            a missing plan log, findings in it missing a Resolution: or an unapplied mechanical
-            Action:, and a Suite Runs entry with a bad shape, count or verdict.
+            that is missing or not settled, a spec scenario no step and no coverage note of the task's
+            plans names, a step or a note naming a scenario the spec lacks, sections, groups and step
+            sections missing, unknown or out of order, an item under another type's section, a red step
+            with no green pair or the reverse, a green after: naming a non-green item, duplicate IDs,
+            items with no ID, dependencies on IDs nothing defines, cycles, placeholder given/when/then
+            values, a red step whose covers: is missing or not backticked, a mocks: that is prose,
+            update: bullets naming a test method that is nowhere in the tree, a finding or a blockers
+            section left in the plan, a missing plan log, findings in it missing a Resolution: or an
+            unapplied mechanical Action:, and a Suite Runs entry with a bad shape, count or verdict.
   stub      Record the files stabilization stubbed, as the log's Stubs section. The first call writes
             the section with the marker an intent comment starts with (--marker, default
             "stub-intent:"); later calls append. No path records an empty section. Paths are
@@ -396,6 +397,7 @@ function validate(io: Io, o: Options): number {
   const format = formatLineProblem(fromRoot(io, planFile), lines);
   report(format ? [format] : []);
   report(specProblems(io, planFile, lines));
+  report(scenarioProblems(io, planFile, lines));
   report(updateProblems(io, p));
   if (problems > 0) return 1;
   io.out(`${fromRoot(io, planFile)}: ${p.items.length} items, ${p.entries.length} run-log entries, no problems`);

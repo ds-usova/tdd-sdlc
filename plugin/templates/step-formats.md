@@ -16,7 +16,9 @@ function the step names.
 **A test class is the named group of tests one command runs alone**: a test class, a test file, a suite, or a
 test function with its cases. A test method is one test in it.
 
-Name each by a name the tree holds: a file's name without its extension, or a word in a file's text.
+Name each by a name the tree holds: a file's name without its extension, or a word in a file's text. A test the
+module's conventions put in a file with no class is named by that file: `error_reason_test.dart` is
+`error_reason_test`, never `ErrorReasonTest`.
 
 ## The Four Test Types — reference, **not** a section of the plan
 
@@ -69,8 +71,8 @@ which: `covers scenarios: AC01, AC03`, on the step line. A scenario the design d
 case the design never needed — a boundary value, a mapping detail — or a behaviour nobody agreed to. The second
 goes back to the design as a new `DN` entry, never in here.
 
-**A spec scenario no step names is a gap.** Check the whole set before finishing: every `AC<nn>` in the spec is
-covered by at least one step in one of the task's plans.
+**A spec scenario no step names and no coverage note holds is a gap.** `plan.sh validate` reports it across the
+task's plans.
 
 **Coverage balance rule.** Before listing scenarios, review the existing tests in the step's test class to
 understand what is already covered. Only list scenarios that add **new** coverage. Do NOT list scenarios that are
@@ -146,7 +148,7 @@ Each item in the `TDD Unit Red Phase` section MUST follow this exact format:
 ```
 
 - `<TargetClass>` — a class the module's conventions map to the unit type (simple class name)
-- `<TestClass>` — the corresponding test class (simple class name)
+- `<TestClass>` — the corresponding test class, named as [A Class](#a-class) says
 - `covers:` — comma-separated list of method signatures to implement and test in this step
 - Sub-bullets — one `given / when / then` scenario per test case; each block describes one test the sub-agent must
   write; the sub-agent derives the method name from the scenario following project naming conventions

@@ -318,10 +318,10 @@ holds the same classes a second time. A folder that is no repository but holds r
 | `absent`  | a ticked step naming it has no `test:` class, or its class is not in the tree            |
 | `missing` | no step and no coverage note names it                                                    |
 
-A step naming a scenario the spec does not carry is reported on a line of its own.
+A step or a coverage note naming a scenario the spec does not carry is reported on a line of its own.
 
-Exit 0 when every scenario is `covered` or `held` and no step names an unknown scenario. Any other report exits 1.
-It is a report, not a gate: what the calling skill does with a scenario nothing covers is its own rule.
+Exit 0 when every scenario is `covered` or `held` and no step or note names an unknown scenario. Any other report
+exits 1. It is a report, not a gate: what the calling skill does with a scenario nothing covers is its own rule.
 
 What it cannot check: whether the class ran, and whether the test in it asserts what the scenario's `Then:`
 says. The first is the plan log's **Suite Runs**; the second is a reading, and stays with a person.
@@ -338,6 +338,7 @@ says. The first is the plan log's **Suite Runs**; the second is a reading, and s
 | A `Performance` section that is not the first of `Post-Implementation Steps`, or a non-`PM` item in it | a measurement scheduled before the feature exists            |
 | A `##` section the plan does not have, one missing or out of order; no `**Affected Modules:**` or `**Spec:**` line | a plan missing the part a reader or a later stage looks for |
 | A `**Spec:**` link to no file, or a spec with a `must-decide` decision (`design.sh settled`) | a plan written against an open decision |
+| An `AC` the spec numbers under `## Acceptance Scenarios` that no step and no coverage note of the task's plans names, as **Acceptance** reads them; a step or a coverage note of this plan naming an `AC` the spec lacks | a scenario nothing will test, or one the spec never asked for |
 | A step-map group or a Stabilization, Red or Green section that is unknown or out of order; an item under another type's section | a step run at the wrong stage or by the wrong agent type |
 | A red step with no green step of the same target and test class, or the reverse | a test nobody makes pass, or code nobody tests first |
 | A green step's `after:` naming a non-green item | a green step waiting on work its stage does not schedule |
@@ -362,6 +363,11 @@ the format means by it.
 **A ticked item is skipped.** Its `update:` bullets describe work that already happened, and a bullet saying to
 rename or drop a method is exactly why that method is no longer in the tree — so checking it reports the step's
 success as a defect. Validating after a red phase used to raise one such report per rename.
+
+**The scenario check reads the whole task.** The task's plans are every `plan.md` beside the task's `spec.md` and
+one level down, `shared/plan.md` included, and the plan validated, wherever it sits. A scenario one plan leaves to
+another passes once that plan names it, so a plan validated before its siblings exist reports the scenarios they
+will take. A spec with no `## Acceptance Scenarios` section is not checked.
 
 What it cannot check: whether a **class** a step names exists, since a plan names the classes it is about to
 create; and whether a step's claim about a file is *true*, only that its scenarios are filled in. Those stay the

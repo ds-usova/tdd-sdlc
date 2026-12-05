@@ -180,9 +180,12 @@ steps whose scenarios the stubs must agree with, the conventions index paths and
 Run `stabilization-exit.md` in the `templates` directory yourself after the assigned writes are complete. A run
 whose Run Log holds a current `stabilization exit holds` note skips it.
 
-Once the guardrail holds, mark the tree, after what **Version Control** puts ahead of it: `plan.sh snapshot take
-stabilized <module paths> docs/<plan>.md`. A non-zero exit: go on. Then write that note and commit per the commit
-policy.
+Once the guardrail holds, do these in order. A plan with Stabilization items alone does them before it returns.
+
+1. Run what **Version Control** puts ahead of the snapshot.
+2. Mark the tree: `plan.sh snapshot take stabilized <module paths> docs/<plan>.md`. A non-zero exit: go on.
+3. Write the `stabilization exit holds` note, and every Run Log entry `stabilization-exit.md` asks for.
+4. Commit per the commit policy.
 
 ## Stage 2 — RED Phase (parallel)
 

@@ -86,9 +86,14 @@ export function workDirFrom(io: Io, target: string, what: string, ownerOf: (file
   return ownerOf(target);
 }
 
-/** The files of these names a piece of work holds, in its directory or one level down. None stops the command. */
+/** The files of these names a piece of work holds, in its directory or one level down. */
+export function filesOfWork(io: Io, dir: string, names: string[]): string[] {
+  return findFiles(io, dir, names, 2);
+}
+
+/** As filesOfWork, but none stops the command. */
 export function workFiles(io: Io, dir: string, names: string[]): string[] {
-  const files = findFiles(io, dir, names, 2);
+  const files = filesOfWork(io, dir, names);
   if (files.length === 0) die(`${fromRoot(io, dir)} holds no ${names.join(' or ')}`, 1);
   return files;
 }

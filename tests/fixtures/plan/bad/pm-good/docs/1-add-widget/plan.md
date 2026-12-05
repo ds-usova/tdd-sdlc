@@ -273,6 +273,8 @@ public Settings loadSettings(long userId) {
 
 ### Post-Implementation Steps
 
+AC06 is held by `ListWidgetsPerfTest`, which PM02 reruns.
+
 #### Performance
 
 - [ ] PM01 · `CreateWidgetPerfTest` · covers: `POST /widgets` · scenarios: AC01

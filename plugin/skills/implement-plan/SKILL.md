@@ -130,8 +130,14 @@ by its own `implement-plan-module` agent.
   compile check. Tell its agent that its Affected Modules are all of them, not one.
 - **A disabled test's reason names the module plan and step that owes the rework** — `module-a/plan.md · RI03`.
 - **A blocked shared plan stops the task here**, with no module pipeline started. Report it and stop.
-- **When it returns complete, mark where it left each module**: `plan.sh snapshot take seam <module paths>
-  <plan>`, on every module plan.
+- **When it returns complete, check what it left.** Its Run Log holds a `stabilization exit holds` note and an
+  entry with the tests it disabled per module, as
+  [`stabilization-exit.md`](../../templates/stabilization-exit.md) says under **A shared plan**. Where the commit
+  policy has the run commit, `git status --short` shows no path its items' `writes:` name.
+- **Anything missing: resume the same agent once**, with what is missing. Never do it yourself. Still missing after
+  the resume: report it and stop, as for a blocked shared plan.
+- **Then mark where it left each module**: `plan.sh snapshot take seam <module paths> <plan>`, on every module
+  plan.
 
 ## Phase 2 — One Pipeline Per Plan
 

@@ -3,14 +3,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fenceProblem, placeholderProblem, planProblems } from '../../plugin/scripts/src/formats/plan-checks.ts';
 import { parsePlan } from '../../plugin/scripts/src/formats/plan-parse.ts';
 import { nextLines } from '../../plugin/scripts/src/formats/plan-report.ts';
-import { coverageNotes } from '../../plugin/scripts/src/formats/plan-acceptance.ts';
+import { coverageNotes } from '../../plugin/scripts/src/formats/plan-scenarios.ts';
 import { specProblems, updateProblems } from '../../plugin/scripts/src/formats/plan-tree-checks.ts';
 import { fixture, sdlc } from './helpers.ts';
-import { repo } from './support/repo.ts';
+import { edit, repo } from './support/repo.ts';
 
 const PLAN = 'docs/1-add-widget/plan.md';
 const LOG = 'docs/1-add-widget/plan-log.md';
@@ -182,6 +182,91 @@ test('validate names the open decision of a spec that is not settled', () => {
   assert.match(r.out, /the spec is not settled - plan only a task whose decisions all have a basis:\n {2}DN01\t/);
 });
 
+const AC06_NOTE = 'AC06 is a measurement; the conventions say performance is not measured.';
+
+const MISSING = (ac: string) => `${ac} is named by no step and held by no coverage note in the task's plans`;
+
+test('validate reports a spec scenario no step names and no coverage note holds', () => {
+  const dir = fixture('plan/good');
+  edit(`${dir}/${PLAN}`, (text) => text.replace(AC06_NOTE, ''));
+  const r = sdlc(dir, 'plan', 'validate');
+  assert.equal(r.code, 1);
+  assert.match(r.out, new RegExp(`^${MISSING('AC06')}$`, 'm'));
+});
+
+test('validate reports a step naming a scenario the spec does not carry', () => {
+  const dir = fixture('plan/good');
+  edit(`${dir}/${PLAN}`, (text) => text.replace(/scenarios: AC01, AC03$/m, 'scenarios: AC01, AC03, AC99'));
+  const r = sdlc(dir, 'plan', 'validate');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^RS01 names AC99, which the spec does not carry$/m);
+});
+
+test('validate reports a coverage note naming a scenario the spec does not carry', () => {
+  const dir = fixture('plan/good');
+  edit(`${dir}/${PLAN}`, (text) => text.replace(AC06_NOTE, 'AC06 and AC77 are held by `ListWidgetsPerfTest`.'));
+  const r = sdlc(dir, 'plan', 'validate');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^a coverage note names AC77, which the spec does not carry$/m);
+  assert.doesNotMatch(r.out, /AC06 is named by no step/);
+});
+
+test('validate counts a scenario another plan of the task names or holds', async (t) => {
+  const dir = fixture('plan/good');
+  const task = `${dir}/docs/1-add-widget`;
+  mkdirSync(`${task}/module-a`);
+  for (const f of ['plan.md', 'plan-log.md']) renameSync(`${task}/${f}`, `${task}/module-a/${f}`);
+  const modulePlan = 'docs/1-add-widget/module-a/plan.md';
+  edit(`${dir}/${modulePlan}`, (text) => text
+    .replace('](spec.md)', '](../spec.md)')
+    .replace(AC06_NOTE, '')
+    .replace(/ · scenarios: AC01, AC02$/m, '')
+    .replace(/scenarios: AC02, AC03$/m, 'scenarios: AC03'));
+  await t.test('alone, the module plan leaves them missing', () => {
+    const out = sdlc(dir, 'plan', 'validate', '--file', modulePlan).out;
+    assert.match(out, new RegExp(`^${MISSING('AC02')}$`, 'm'));
+    assert.match(out, new RegExp(`^${MISSING('AC06')}$`, 'm'));
+  });
+  await t.test('with the shared plan naming and holding them, it passes', () => {
+    mkdirSync(`${task}/shared`);
+    writeFileSync(`${task}/shared/plan.md`, [
+      '# Plan: the seam', '', '### Red Phase', '',
+      'AC06 is held by ST01 of this plan.', '',
+      '- [ ] RU01 · `Seam` · test: `SeamTest` · covers: `cross()` · scenarios: AC01, AC02', '',
+    ].join('\n'));
+    const r = sdlc(dir, 'plan', 'validate', '--file', modulePlan);
+    assert.equal(r.code, 0, r.out);
+  });
+});
+
+test('validate counts the plan it checks, however deep it sits', () => {
+  const dir = fixture('plan/good');
+  const task = `${dir}/docs/1-add-widget`;
+  mkdirSync(`${task}/a/b`, { recursive: true });
+  for (const f of ['plan.md', 'plan-log.md']) renameSync(`${task}/${f}`, `${task}/a/b/${f}`);
+  const deep = 'docs/1-add-widget/a/b/plan.md';
+  edit(`${dir}/${deep}`, (text) => text.replace('](spec.md)', '](../../spec.md)'));
+  const r = sdlc(dir, 'plan', 'validate', '--file', deep);
+  assert.equal(r.code, 0, r.out);
+});
+
+test('validate reads the scenarios under a heading with spaces after it', () => {
+  const dir = fixture('plan/good');
+  edit(`${dir}/docs/1-add-widget/spec.md`, (text) => text.replace('## Acceptance Scenarios', '## Acceptance Scenarios  '));
+  edit(`${dir}/${PLAN}`, (text) => text.replace(AC06_NOTE, ''));
+  const r = sdlc(dir, 'plan', 'validate');
+  assert.equal(r.code, 1);
+  assert.match(r.out, new RegExp(`^${MISSING('AC06')}$`, 'm'));
+});
+
+test('validate checks no scenario where the spec numbers none', () => {
+  const dir = fixture('plan/good');
+  edit(`${dir}/docs/1-add-widget/spec.md`, (text) => text.replace('## Acceptance Scenarios', '## Examples'));
+  edit(`${dir}/${PLAN}`, (text) => text.replace(AC06_NOTE, ''));
+  const r = sdlc(dir, 'plan', 'validate');
+  assert.equal(r.code, 0, r.out);
+});
+
 /** The plan fixture as a command sees it: its lines, its parse, and an Io rooted at the copy. */
 function planInTree(dir: string) {
   const io = { cwd: dir, repoRoot: dir, out: () => {}, err: () => {} };
@@ -334,6 +419,11 @@ test('a coverage note holds only the scenarios its sentence starts with', () => 
   ]);
 });
 
+test('a coverage note holds the last scenario after a comma before "and"', () => {
+  const text = 'AC09, AC10, and AC22 are held by ST05.';
+  assert.deepEqual(coverageNotes([text]), ['AC09', 'AC10', 'AC22'].map((id) => ({ id, text })));
+});
+
 test('a coverage note quoted in a tilde fence is an example, not a note', () => {
   assert.deepEqual(coverageNotes(['~~~', '', 'AC01 is held by `WidgetTest`.', '', '~~~']), []);
 });
@@ -402,7 +492,14 @@ test('acceptance: scenarios: ends only at a spaced "·", and takes every ID befo
     .replace('`assemble()`, `normalize()`\n', '`assemble()`, `normalize()` · scenarios: see AC06\n'));
   const out = sdlc(dir, 'plan', 'acceptance').out;
   assert.equal(row(out, 'AC05'), '| AC05 | open    | RU01 open · RI01 open |');
-  assert.equal(row(out, 'AC06'), '| AC06 | open    | RU02 open |');
+  assert.equal(row(out, 'AC06'), `| AC06 | open    | RU02 open · ${AC06_NOTE} |`);
+});
+
+test('acceptance: a coverage note naming a scenario the spec lacks is reported', () => {
+  const dir = planWith((p) => p.replace(AC06_NOTE, 'AC06 and AC77 are held by `ListWidgetsPerfTest`.'));
+  const r = sdlc(dir, 'plan', 'acceptance');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^plan\.md coverage note names AC77, which the spec does not carry$/m);
 });
 
 test('acceptance: the class is the last "test: `X`", else a backticked name the header starts with', () => {
@@ -452,10 +549,9 @@ test('acceptance: a heading quoted in a fence does not end the scenarios', () =>
   assert.match(r.out, /^\| AC07 +\| missing /m);
 });
 
-test('acceptance: a scenarios heading with a space after it is not the section', () => {
+test('acceptance: a scenarios heading with a space after it is the section', () => {
   const r = acceptanceWith((s) => s.replace('## Acceptance Scenarios\n', '## Acceptance Scenarios \n'));
-  assert.equal(r.code, 1);
-  assert.match(r.err, /numbers no AC scenario under '## Acceptance Scenarios'/);
+  assert.match(r.out, /spec\.md: 6 scenarios/);
 });
 
 test('acceptance: a scenario written twice is listed twice, in spec order', () => {

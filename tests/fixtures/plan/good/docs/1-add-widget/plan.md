@@ -273,6 +273,8 @@ public Settings loadSettings(long userId) {
 
 ### Post-Implementation Steps
 
+AC06 is a measurement; the conventions say performance is not measured.
+
 #### Manual Request Files
 
 - [ ] PI01 · Update `.http` files to reflect the new request shape
